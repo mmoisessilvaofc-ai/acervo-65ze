@@ -12,7 +12,7 @@ export const CONFIG = {
     // Cole aqui o link gerado em Arquivo > Compartilhar > Publicar na web,
     // escolhendo a aba "Processos" e o formato "Valores separados por vírgula (.csv)".
     // Se ficar vazio, o app monta o link a partir de planilhaId e gid.
-    urlCsv: '',
+    urlCsv: 'https://docs.google.com/spreadsheets/d/e/2PACX-1vS3TJgt7ndn1XZ-qKjTf0ndQIsFCx8fn8AiZMULvQIB18Py_SsyN25YHfjVSLCbnMDraVmhepUYzyQe/pub?gid=0&single=true&output=csv',
     planilhaId: '1TkfHCMyavC94At3lFWmn4PGY1DRIlkXXXI2X5H_xuaE',
     gid: '0', // aba "Processos"
     // Intervalo lido pelo endereço alternativo (gviz), a partir da linha do cabeçalho.
