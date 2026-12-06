@@ -1,0 +1,24 @@
+{
+  "name": "Acervo 65ª ZE",
+  "short_name": "Acervo ZE",
+  "description": "Gestão do acervo da 65ª Zona Eleitoral de Imperatriz/MA",
+  "id": "./",
+  "start_url": "./#inicio",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "lang": "pt-BR",
+  "dir": "ltr",
+  "theme_color": "#16294A",
+  "background_color": "#F3F5F8",
+  "categories": ["productivity", "government"],
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "icons/favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ],
+  "shortcuts": [
+    { "name": "Processos", "url": "./#registros", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] }
+  ]
+}

@@ -1,0 +1,100 @@
+// Configuração do app. Este é o único arquivo que precisa ser editado
+// para trocar a planilha, mudar colunas, filtros ou indicadores.
+
+export const CONFIG = {
+  app: {
+    nome: 'Acervo 65ª ZE',
+    descricao: 'Gestão do acervo da 65ª Zona Eleitoral de Imperatriz/MA',
+    versao: '1.0.0',
+  },
+
+  fonte: {
+    // Cole aqui o link gerado em Arquivo > Compartilhar > Publicar na web,
+    // escolhendo a aba "Processos" e o formato "Valores separados por vírgula (.csv)".
+    // Se ficar vazio, o app monta o link a partir de planilhaId e gid.
+    urlCsv: '',
+    planilhaId: '1TkfHCMyavC94At3lFWmn4PGY1DRIlkXXXI2X5H_xuaE',
+    gid: '0', // aba "Processos"
+    // Intervalo lido pelo endereço alternativo (gviz), a partir da linha do cabeçalho.
+    intervalo: 'A5:N',
+    // Linha do cabeçalho (1 = primeira linha). 'auto' procura a linha
+    // que contém o nome da coluna-chave nas 20 primeiras linhas.
+    linhaCabecalho: 'auto',
+    // Tempo máximo de espera de cada leitura, em segundos.
+    tempoLimiteSeg: 20,
+  },
+
+  // Coluna que identifica cada registro (usada para marcar novos e alterados).
+  chave: 'Processo',
+
+  // Colunas que nunca entram no app nem no cache local (dados sensíveis).
+  // Escreva o nome exatamente como no cabeçalho da planilha.
+  colunasExcluidas: [],
+
+  atualizacao: {
+    intervaloMin: 5, // padrão; o usuário pode mudar em Configurações
+  },
+
+  fuso: 'America/Fortaleza',
+
+  // Definição das colunas conhecidas. Colunas novas na planilha aparecem
+  // no seletor de colunas, ocultas por padrão, sem mudar o código.
+  // tipos: processo, texto, categoria, numero, inteiro, moeda, percentual,
+  //        data, datahora, simnao, status
+  colunas: [
+    { coluna: 'Processo', rotulo: 'Processo', tipo: 'processo', visivel: true },
+    { coluna: 'Classe', rotulo: 'Classe', tipo: 'categoria', visivel: true, filtro: true },
+    { coluna: 'Tarefa atual', rotulo: 'Tarefa atual', tipo: 'categoria', visivel: true, filtro: true },
+    { coluna: 'Data de autuação', rotulo: 'Autuação', tipo: 'data', visivel: true },
+    { coluna: 'Tempo de tramitação (dias)', rotulo: 'Tramitação (dias)', tipo: 'inteiro', visivel: true },
+    { coluna: 'Na tarefa desde', rotulo: 'Na tarefa desde', tipo: 'datahora', visivel: false },
+    { coluna: 'Dias parado', rotulo: 'Dias parado', tipo: 'inteiro', visivel: true, regua: true },
+    { coluna: 'Pendente de julgamento', rotulo: 'Pendente de julgamento', tipo: 'simnao', visivel: true, filtro: true },
+    { coluna: 'Prioritário', rotulo: 'Prioritário', tipo: 'simnao', visivel: true, filtro: true, vazioComoNao: true },
+    { coluna: 'Responsável pelo processamento', rotulo: 'Processamento', tipo: 'categoria', visivel: false, filtro: true, vazio: 'Sem responsável' },
+    { coluna: 'Responsável pela minuta', rotulo: 'Minuta', tipo: 'categoria', visivel: false, filtro: true, vazio: 'Sem responsável' },
+    { coluna: 'Responsável pelo acompanhamento na zona', rotulo: 'Acompanhamento', tipo: 'categoria', visivel: true, filtro: true, vazio: 'Sem responsável' },
+    {
+      coluna: 'Alerta', rotulo: 'Situação', tipo: 'status', visivel: true, filtro: true,
+      tons: { 'Em dia': 'ok', 'Parado há mais de 30 dias': 'alerta' },
+    },
+    { coluna: 'Observações', rotulo: 'Observações', tipo: 'texto', visivel: false },
+  ],
+
+  // Ordenação inicial da lista de registros.
+  ordemPadrao: { coluna: 'Dias parado', direcao: 'desc' },
+
+  // Campos exibidos nos cards (celular), além do número do processo.
+  card: {
+    titulo: 'Classe',
+    subtitulo: 'Tarefa atual',
+    selos: ['Alerta', 'Prioritário', 'Pendente de julgamento'],
+    rodape: ['Responsável pelo acompanhamento na zona', 'Data de autuação'],
+  },
+
+  // Atalhos de filtro mostrados acima da lista.
+  filtrosRapidos: [
+    { rotulo: 'Parados há mais de 30 dias', coluna: 'Alerta', valor: 'Parado há mais de 30 dias' },
+    { rotulo: 'Prioritários', coluna: 'Prioritário', valor: 'Sim' },
+    { rotulo: 'Pendentes de julgamento', coluna: 'Pendente de julgamento', valor: 'Sim' },
+  ],
+
+  painel: {
+    indicadores: [
+      { rotulo: 'Processos', calculo: 'contagem' },
+      { rotulo: 'Parados há mais de 30 dias', calculo: 'contagem', onde: { coluna: 'Alerta', valor: 'Parado há mais de 30 dias' }, tom: 'alerta', piorQuandoSobe: true },
+      { rotulo: 'Pendentes de julgamento', calculo: 'contagem', onde: { coluna: 'Pendente de julgamento', valor: 'Sim' }, piorQuandoSobe: true },
+      { rotulo: 'Prioritários', calculo: 'contagem', onde: { coluna: 'Prioritário', valor: 'Sim' } },
+      { rotulo: 'Média de dias parado', calculo: 'media', coluna: 'Dias parado', unidade: 'dias', piorQuandoSobe: true },
+      { rotulo: 'Tempo médio de tramitação', calculo: 'media', coluna: 'Tempo de tramitação (dias)', unidade: 'dias', piorQuandoSobe: true },
+    ],
+    graficos: [
+      { tipo: 'regua', coluna: 'Dias parado', limite: 30, titulo: 'Régua de inatividade', subtitulo: 'Processos por dias parados na tarefa atual' },
+      { tipo: 'barras', coluna: 'Classe', titulo: 'Processos por classe', max: 10, destaque: { coluna: 'Pendente de julgamento', valor: 'Sim', rotulo: 'pendentes' } },
+      { tipo: 'barras', coluna: 'Tarefa atual', titulo: 'Processos por tarefa', destaque: { coluna: 'Alerta', valor: 'Parado há mais de 30 dias', rotulo: 'parados' } },
+      { tipo: 'barras', coluna: 'Responsável pelo acompanhamento na zona', titulo: 'Acompanhamento na zona' },
+      { tipo: 'linha', coluna: 'Data de autuação', agrupar: 'ano', titulo: 'Acervo por ano de autuação', subtitulo: 'Processos ainda em tramitação, pelo ano em que foram autuados' },
+      { tipo: 'rosca', coluna: 'Pendente de julgamento', titulo: 'Pendência de julgamento' },
+    ],
+  },
+};
