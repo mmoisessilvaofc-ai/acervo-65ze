@@ -29,6 +29,7 @@ export function fmtRelativo(ms) {
 
 // Texto exibido para um valor já convertido; se não converteu, mostra o texto original.
 export function textoValor(def, valor, bruto) {
+  if (Array.isArray(valor)) return valor.length ? valor.join(', ') : (def.vazio || '');
   if (valor === null || valor === undefined) {
     if (bruto) return bruto;
     return def.vazio || '';

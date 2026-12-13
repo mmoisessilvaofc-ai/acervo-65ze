@@ -50,6 +50,8 @@ const visivel = (def) => (def.coluna in pref.colunas ? pref.colunas[def.coluna] 
 const colunasVisiveis = () => estado.esquema.filter(visivel).sort((a, b) => a.ordem - b.ordem);
 const def = (nome) => estado.porNome.get(nome);
 export const rotuloValor = (d, r) => textoValor(d, r.v[d.coluna], r.t[d.coluna]) || '(vazio)';
+// Valores usados por filtros e contagens: um campo do tipo lista conta uma vez para cada item.
+const valoresFiltro = (d, r) => (d.tipo === 'lista' && r.v[d.coluna]?.length ? r.v[d.coluna] : [rotuloValor(d, r)]);
 
 /* ---------- Avisos temporários ---------- */
 
@@ -141,11 +143,15 @@ function itensPorCategoria(coluna, { max, destaque, vazio } = {}) {
   if (!d) return [];
   const mapa = new Map();
   for (const r of estado.registros) {
-    const k = textoValor(d, r.v[coluna], r.t[coluna]) || vazio || d.vazio || '(vazio)';
-    const it = mapa.get(k) || { rotulo: k, valor: 0, destaque: destaque ? 0 : null };
-    it.valor++;
-    if (destaque && casa(r, destaque, estado.porNome)) it.destaque++;
-    mapa.set(k, it);
+    // Campo do tipo lista: só entram nomes com processo atribuído; processo sem ninguém não gera barra.
+    const ks = d.tipo === 'lista' ? r.v[coluna] || [] : [textoValor(d, r.v[coluna], r.t[coluna]) || vazio || d.vazio || '(vazio)'];
+    const dest = destaque && casa(r, destaque, estado.porNome);
+    for (const k of ks) {
+      const it = mapa.get(k) || { rotulo: k, valor: 0, destaque: destaque ? 0 : null };
+      it.valor++;
+      if (dest) it.destaque++;
+      mapa.set(k, it);
+    }
   }
   let itens = [...mapa.values()].sort((a, b) => b.valor - a.valor || a.rotulo.localeCompare(b.rotulo, 'pt-BR'));
   if (max && itens.length > max) {
@@ -253,7 +259,7 @@ function filtrar() {
     for (const [col, vals] of estado.filtros) {
       if (!vals.size) continue;
       const d = def(col);
-      if (!d || !vals.has(rotuloValor(d, r))) return false;
+      if (!d || !valoresFiltro(d, r).some((x) => vals.has(x))) return false;
     }
     return true;
   });
@@ -554,8 +560,9 @@ export function abrirDetalhe(chave) {
   for (const d of visiveisAntes) {
     if (d.tipo === 'processo') continue;
     const txt = textoValor(d, r.v[d.coluna], r.t[d.coluna]);
-    const antes = mudou.has(d.coluna) ? `<span class="antes">Antes: ${esc(mudou.get(d.coluna) || '(vazio)')}</span>` : '';
-    corpo += `<div class="campo ${mudou.has(d.coluna) ? 'campo-mudou' : ''} ${d.tipo === 'texto' ? 'campo-largo' : ''}"><dt>${esc(d.rotulo)}</dt><dd>${txt ? esc(txt) : '<span class="vazio-celula">Não informado</span>'}${antes}</dd></div>`;
+    const k = d.cabecalho || d.coluna;
+    const antes = mudou.has(k) ? `<span class="antes">Antes: ${esc(mudou.get(k) || '(vazio)')}</span>` : '';
+    corpo += `<div class="campo ${mudou.has(k) ? 'campo-mudou' : ''} ${d.tipo === 'texto' ? 'campo-largo' : ''}"><dt>${esc(d.rotulo)}</dt><dd>${txt ? esc(txt) : '<span class="vazio-celula">Não informado</span>'}${antes}</dd></div>`;
   }
   corpo += '</dl>';
   const rodape = `<button type="button" class="botao botao-secundario" data-copiar="${esc(r.chave)}">${icone('i-copiar')}<span>Copiar número</span></button>`;
@@ -567,7 +574,7 @@ export function abrirFiltros() {
   let corpo = '';
   for (const d of colunasFiltro()) {
     const cont = new Map();
-    for (const r of estado.registros) { const k = rotuloValor(d, r); cont.set(k, (cont.get(k) || 0) + 1); }
+    for (const r of estado.registros) for (const k of valoresFiltro(d, r)) cont.set(k, (cont.get(k) || 0) + 1);
     const vals = [...cont.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'pt-BR'));
     corpo += `<fieldset class="grupo-filtro"><legend>${esc(d.rotulo)}</legend><div class="opcoes">`;
     for (const [v, n] of vals) {
@@ -598,7 +605,7 @@ export function abrirFiltros() {
 
 function listaColunasHTML() {
   return `<ul class="lista-colunas" role="list">` + estado.esquema.slice().sort((a, b) => a.ordem - b.ordem).map((d) =>
-    `<li><label class="opcao"><input type="checkbox" data-coluna-visivel="${esc(d.coluna)}" ${visivel(d) ? 'checked' : ''} ${d.coluna === CONFIG.chave ? 'disabled' : ''}><span>${esc(d.rotulo)}${d.rotulo !== d.coluna ? `<small>${esc(d.coluna)}</small>` : ''}</span>${d.conhecida ? '' : '<span class="selo selo-novo">Nova</span>'}</label></li>`).join('') + '</ul>';
+    `<li><label class="opcao"><input type="checkbox" data-coluna-visivel="${esc(d.coluna)}" ${visivel(d) ? 'checked' : ''} ${d.coluna === CONFIG.chave ? 'disabled' : ''}><span>${esc(d.rotulo)}${d.virtual ? `<small>Reúne: ${esc(d.origem.map((o) => def(o)?.rotulo || o).join(', '))}</small>` : d.rotulo !== d.cabecalho ? `<small>${esc(d.cabecalho)}</small>` : ''}</span>${d.conhecida ? '' : '<span class="selo selo-novo">Nova</span>'}</label></li>`).join('') + '</ul>';
 }
 
 export function abrirColunas() {

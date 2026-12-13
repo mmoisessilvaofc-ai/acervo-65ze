@@ -220,16 +220,39 @@ function inferirTipo(valores) {
 }
 
 // Monta o esquema: colunas do cabeçalho + definições do config.
+// Acha a definição do config para um cabeçalho. Aceita o nome exato ou um cabeçalho
+// que comece pelo nome configurado (ex.: "Responsável pela minuta* Exceto parecer...").
+function definicaoDe(cabecalho, usadas) {
+  const h = normalizar(cabecalho);
+  const lista = CONFIG.colunas.map((c, i) => ({ ...c, ordem: i })).filter((c) => !usadas.has(c.coluna));
+  return lista.find((c) => normalizar(c.coluna) === h)
+    || lista.find((c) => { const n = normalizar(c.coluna); return h.startsWith(n) && !/[a-z0-9]/.test(h.charAt(n.length)); });
+}
+
 export function montarEsquema(cabecalho, linhas) {
-  const porNome = new Map(CONFIG.colunas.map((c, i) => [normalizar(c.coluna), { ...c, ordem: i }]));
-  return cabecalho.map((h, j) => {
-    const conhecido = porNome.get(normalizar(h));
-    if (conhecido) return { ...conhecido, coluna: h, indice: j, conhecida: true };
+  const usadas = new Set();
+  const esquema = cabecalho.map((h, j) => {
+    const conhecido = definicaoDe(h, usadas);
+    if (conhecido) {
+      usadas.add(conhecido.coluna);
+      // `coluna` fica com o nome do config; `cabecalho` guarda o texto real da planilha.
+      return { ...conhecido, cabecalho: h, indice: j, conhecida: true };
+    }
     return {
-      coluna: h, rotulo: h, indice: j, conhecida: false, visivel: false, filtro: false,
+      coluna: h, cabecalho: h, rotulo: h, indice: j, conhecida: false, visivel: false, filtro: false,
       tipo: inferirTipo(linhas.map((l) => l[j])), ordem: 1000 + j,
     };
   });
+  // Campo calculado que reúne várias colunas (ex.: todos os responsáveis do processo).
+  for (const [i, a] of (CONFIG.camposReunidos || []).entries()) {
+    const origem = a.origem.filter((n) => esquema.some((d) => d.coluna === n));
+    if (!origem.length) continue;
+    esquema.push({
+      coluna: a.coluna, cabecalho: a.coluna, rotulo: a.rotulo || a.coluna, tipo: 'lista', origem, virtual: true,
+      conhecida: true, visivel: !!a.visivel, filtro: a.filtro !== false, vazio: a.vazio, ordem: a.ordem ?? 500 + i,
+    });
+  }
+  return esquema;
 }
 
 // Converte linhas em registros. Valores não convertidos ficam como texto e vão para a lista de avisos.
@@ -240,11 +263,18 @@ export function montarRegistros(esquema, linhas) {
     const v = {};
     const t = {};
     for (const c of esquema) {
+      if (c.virtual) continue;
       const bruto = l[c.indice] ?? '';
       t[c.coluna] = bruto;
       const r = converter(bruto, c);
       v[c.coluna] = r.v;
       if (!r.ok) naoConvertidos.push({ chave: l[iChave] || `linha ${n + 1}`, coluna: c.rotulo, valor: bruto });
+    }
+    for (const c of esquema) {
+      if (!c.virtual) continue;
+      const nomes = [...new Set(c.origem.map((o) => String(t[o] ?? '').trim()).filter(Boolean))];
+      v[c.coluna] = nomes;
+      t[c.coluna] = nomes.join(', ');
     }
     const chave = iChave >= 0 ? l[iChave] : String(n + 1);
     return { chave, t, v, busca: normalizar(Object.values(t).join(' ')) };

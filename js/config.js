@@ -5,7 +5,7 @@ export const CONFIG = {
   app: {
     nome: 'Acervo 65ª ZE',
     descricao: 'Gestão do acervo da 65ª Zona Eleitoral de Imperatriz/MA',
-    versao: '1.0.0',
+    versao: '1.1.0',
   },
 
   fonte: {
@@ -52,13 +52,26 @@ export const CONFIG = {
     { coluna: 'Pendente de julgamento', rotulo: 'Pendente de julgamento', tipo: 'simnao', visivel: true, filtro: true },
     { coluna: 'Prioritário', rotulo: 'Prioritário', tipo: 'simnao', visivel: true, filtro: true, vazioComoNao: true },
     { coluna: 'Responsável pelo processamento', rotulo: 'Processamento', tipo: 'categoria', visivel: false, filtro: true, vazio: 'Sem responsável' },
-    { coluna: 'Responsável pela minuta', rotulo: 'Minuta', tipo: 'categoria', visivel: false, filtro: true, vazio: 'Sem responsável' },
+    // Na planilha o cabeçalho é "Responsável pela minuta* Exceto parecer (que é da zona)";
+    // o app reconhece cabeçalhos que começam pelo nome configurado.
+    { coluna: 'Responsável pela minuta', rotulo: 'Minuta (exceto parecer)', tipo: 'categoria', visivel: false, filtro: true, vazio: 'Sem responsável' },
     { coluna: 'Responsável pelo acompanhamento na zona', rotulo: 'Acompanhamento', tipo: 'categoria', visivel: true, filtro: true, vazio: 'Sem responsável' },
     {
       coluna: 'Alerta', rotulo: 'Situação', tipo: 'status', visivel: true, filtro: true,
       tons: { 'Em dia': 'ok', 'Parado há mais de 30 dias': 'alerta' },
     },
     { coluna: 'Observações', rotulo: 'Observações', tipo: 'texto', visivel: false },
+  ],
+
+  // Campos calculados pelo app a partir de várias colunas. "Servidor ou setor" reúne os três
+  // responsáveis do processo, como a tabela "Arquivamento por servidor" da aba Resumo:
+  // um processo conta uma vez para cada servidor ou setor indicado.
+  camposReunidos: [
+    {
+      coluna: 'Servidor ou setor', rotulo: 'Servidor ou setor', filtro: true, visivel: false, ordem: 11.5,
+      vazio: 'Sem responsável',
+      origem: ['Responsável pelo processamento', 'Responsável pela minuta', 'Responsável pelo acompanhamento na zona'],
+    },
   ],
 
   // Ordenação inicial da lista de registros.
@@ -69,7 +82,7 @@ export const CONFIG = {
     titulo: 'Classe',
     subtitulo: 'Tarefa atual',
     selos: ['Alerta', 'Prioritário', 'Pendente de julgamento'],
-    rodape: ['Responsável pelo acompanhamento na zona', 'Data de autuação'],
+    rodape: ['Servidor ou setor', 'Data de autuação'],
   },
 
   // Atalhos de filtro mostrados acima da lista.
@@ -84,6 +97,7 @@ export const CONFIG = {
       { rotulo: 'Processos', calculo: 'contagem' },
       { rotulo: 'Parados há mais de 30 dias', calculo: 'contagem', onde: { coluna: 'Alerta', valor: 'Parado há mais de 30 dias' }, tom: 'alerta', piorQuandoSobe: true },
       { rotulo: 'Pendentes de julgamento', calculo: 'contagem', onde: { coluna: 'Pendente de julgamento', valor: 'Sim' }, piorQuandoSobe: true },
+      { rotulo: 'Julgados (com sentença)', calculo: 'contagem', onde: { coluna: 'Pendente de julgamento', valor: 'Não' } },
       { rotulo: 'Prioritários', calculo: 'contagem', onde: { coluna: 'Prioritário', valor: 'Sim' } },
       { rotulo: 'Média de dias parado', calculo: 'media', coluna: 'Dias parado', unidade: 'dias', piorQuandoSobe: true },
       { rotulo: 'Tempo médio de tramitação', calculo: 'media', coluna: 'Tempo de tramitação (dias)', unidade: 'dias', piorQuandoSobe: true },
@@ -92,7 +106,11 @@ export const CONFIG = {
       { tipo: 'regua', coluna: 'Dias parado', limite: 30, titulo: 'Régua de inatividade', subtitulo: 'Processos por dias parados na tarefa atual' },
       { tipo: 'barras', coluna: 'Classe', titulo: 'Processos por classe', max: 10, destaque: { coluna: 'Pendente de julgamento', valor: 'Sim', rotulo: 'pendentes' } },
       { tipo: 'barras', coluna: 'Tarefa atual', titulo: 'Processos por tarefa', destaque: { coluna: 'Alerta', valor: 'Parado há mais de 30 dias', rotulo: 'parados' } },
-      { tipo: 'barras', coluna: 'Responsável pelo acompanhamento na zona', titulo: 'Acompanhamento na zona' },
+      {
+        tipo: 'barras', coluna: 'Servidor ou setor', titulo: 'Carteira por servidor e setor',
+        subtitulo: 'Só servidores e setores com processo atribuído. Um processo conta para cada responsável indicado.',
+        destaque: { coluna: 'Pendente de julgamento', valor: 'Sim', rotulo: 'pendentes' },
+      },
       { tipo: 'linha', coluna: 'Data de autuação', agrupar: 'ano', titulo: 'Acervo por ano de autuação', subtitulo: 'Processos ainda em tramitação, pelo ano em que foram autuados' },
       { tipo: 'rosca', coluna: 'Pendente de julgamento', titulo: 'Pendência de julgamento' },
     ],

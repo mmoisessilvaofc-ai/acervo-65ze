@@ -85,6 +85,8 @@ Sem internet, o app abre com a última leitura guardada e avisa "Dados de [data 
 Tudo fica em `js/config.js`:
 
 - `colunas`: para cada coluna, o nome exato do cabeçalho (`coluna`), o rótulo exibido, o tipo (`texto`, `categoria`, `numero`, `inteiro`, `moeda`, `percentual`, `data`, `datahora`, `simnao`, `status`), se aparece na tabela (`visivel`) e se entra nos filtros (`filtro`).
+- Se um cabeçalho ganhar complemento na planilha (como "Responsável pela minuta* Exceto parecer (que é da zona)"), o app continua reconhecendo a coluna, desde que o texto comece pelo nome configurado.
+- `camposReunidos`: campos que o app monta juntando colunas. "Servidor ou setor" reúne os três responsáveis do processo (processamento, minuta e acompanhamento). Um processo conta uma vez para cada servidor ou setor indicado, como na tabela "Arquivamento por servidor" da aba Resumo. O gráfico "Carteira por servidor e setor" usa esse campo e mostra só quem tem processo atribuído.
 - Coluna nova criada na planilha aparece sozinha no seletor de colunas, oculta por padrão, com o tipo deduzido dos valores. Não é preciso mudar o código.
 - `filtrosRapidos`: os atalhos mostrados acima da lista.
 - `painel.indicadores`: os números do topo da tela Início (`contagem`, `soma` ou `media`, com condição opcional `onde`).
