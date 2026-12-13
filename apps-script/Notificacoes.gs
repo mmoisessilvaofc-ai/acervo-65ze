@@ -13,6 +13,8 @@
  */
 
 var AV_CONFIG = {
+  // Usado quando o script não está dentro da própria planilha (projeto avulso).
+  planilhaId: '1TkfHCMyavC94At3lFWmn4PGY1DRIlkXXXI2X5H_xuaE',
   abaProcessos: 'Processos',
   abaDestinatarios: 'Notificações',
   abaRegistro: 'Registro de notificações',
@@ -50,7 +52,7 @@ var AV_PROP = 'acervoAvisos_retrato';
 /* ---------- Instalação ---------- */
 
 function instalarNotificacoes() {
-  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var ss = av_planilha_();
   var aba = ss.getSheetByName(AV_CONFIG.abaDestinatarios);
   if (!aba) {
     aba = ss.insertSheet(AV_CONFIG.abaDestinatarios);
@@ -81,7 +83,7 @@ function instalarNotificacoes() {
   ScriptApp.newTrigger('verificarAcervo').timeBased().everyMinutes(AV_CONFIG.intervaloMin).create();
   // Primeira leitura: só guarda o retrato atual, sem enviar nada.
   av_gravarRetrato_(av_retrato_(av_lerProcessos_()));
-  SpreadsheetApp.getActive().toast('Avisos instalados. Preencha a aba ' + AV_CONFIG.abaDestinatarios + '.', 'Acervo 65ª ZE', 8);
+  Logger.log('Avisos instalados. Preencha a aba ' + AV_CONFIG.abaDestinatarios + ' da planilha.');
 }
 
 function removerNotificacoes() {
@@ -115,6 +117,10 @@ function testarNotificacoes() {
 
 /* ---------- Leitura da aba Processos ---------- */
 
+function av_planilha_() {
+  return SpreadsheetApp.getActiveSpreadsheet() || SpreadsheetApp.openById(AV_CONFIG.planilhaId);
+}
+
 function av_normalizar_(s) {
   return String(s == null ? '' : s).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
 }
@@ -127,7 +133,7 @@ function av_texto_(v) {
 }
 
 function av_lerProcessos_() {
-  var aba = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(AV_CONFIG.abaProcessos);
+  var aba = av_planilha_().getSheetByName(AV_CONFIG.abaProcessos);
   if (!aba) throw new Error('Aba "' + AV_CONFIG.abaProcessos + '" não encontrada.');
   var valores = aba.getDataRange().getValues();
   return av_tabela_(valores);
@@ -272,7 +278,7 @@ function av_detectar_(A, B) {
 /* ---------- Envio ---------- */
 
 function av_destinatarios_() {
-  var aba = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(AV_CONFIG.abaDestinatarios);
+  var aba = av_planilha_().getSheetByName(AV_CONFIG.abaDestinatarios);
   if (!aba || aba.getLastRow() < 2) return [];
   var v = aba.getRange(1, 1, aba.getLastRow(), aba.getLastColumn()).getValues();
   var cab = v[0].map(av_normalizar_);
@@ -342,7 +348,7 @@ function av_html_(s) {
 }
 
 function av_registrar_(linhas) {
-  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var ss = av_planilha_();
   var aba = ss.getSheetByName(AV_CONFIG.abaRegistro);
   if (!aba) {
     aba = ss.insertSheet(AV_CONFIG.abaRegistro);
