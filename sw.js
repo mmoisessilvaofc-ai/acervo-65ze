@@ -1,5 +1,5 @@
 // Service worker: casca do app em cache-first, dados da planilha em network-first.
-const VERSAO = 'acervo-65ze-v1.2.0';
+const VERSAO = 'acervo-65ze-v1.3.0';
 const CASCA = `casca-${VERSAO}`;
 const DADOS = 'acervo-65ze-dados';
 const ARQUIVOS = [
@@ -43,6 +43,47 @@ self.addEventListener('message', (e) => {
   if (e.data?.tipo === 'versao?') e.source?.postMessage({ tipo: 'versao', versao: VERSAO });
 });
 
+// Push enviado pelo script da planilha: chega sem conteúdo; o texto é buscado no script.
+function lerKV(chave) {
+  return new Promise((ok) => {
+    const req = indexedDB.open('acervo-65ze', 1);
+    req.onupgradeneeded = () => req.result.createObjectStore('kv');
+    req.onerror = () => ok(null);
+    req.onsuccess = () => {
+      try {
+        const g = req.result.transaction('kv').objectStore('kv').get(chave);
+        g.onsuccess = () => ok(g.result ?? null);
+        g.onerror = () => ok(null);
+      } catch { ok(null); }
+    };
+  });
+}
+
+self.addEventListener('push', (e) => {
+  e.waitUntil((async () => {
+    let msg = null;
+    try { msg = e.data ? e.data.json() : null; } catch { msg = null; }
+    if (!msg) {
+      const cfg = await lerKV('push');
+      if (cfg?.url && cfg.id) {
+        try {
+          const ctrl = new AbortController();
+          const t = setTimeout(() => ctrl.abort(), 8000);
+          const r = await fetch(`${cfg.url}?acao=pendente&id=${encodeURIComponent(cfg.id)}&_=${Date.now()}`, { signal: ctrl.signal });
+          clearTimeout(t);
+          msg = await r.json();
+        } catch { msg = null; }
+      }
+    }
+    await self.registration.showNotification(msg?.titulo || 'Acervo 65ª ZE', {
+      body: msg?.corpo || 'Há novos avisos no acervo.', tag: 'acervo-avisos', renotify: true,
+      icon: 'icons/icon-192.png', badge: 'icons/icon-192.png', lang: 'pt-BR', data: { url: './#avisos' },
+    });
+    // Janelas abertas releem a planilha.
+    for (const c of await self.clients.matchAll({ type: 'window' })) c.postMessage({ tipo: 'atualizar' });
+  })());
+});
+
 // Toque numa notificação: traz o app para a frente na tela de avisos.
 self.addEventListener('notificationclick', (e) => {
   e.notification.close();
@@ -58,7 +99,8 @@ self.addEventListener('notificationclick', (e) => {
   })());
 });
 
-const ehDados = (url) => url.hostname === 'docs.google.com' || url.hostname.endsWith('.googleusercontent.com');
+const ehDados = (url) => url.hostname === 'docs.google.com'
+  || (url.hostname.endsWith('.googleusercontent.com') && url.hostname !== 'script.googleusercontent.com');
 
 self.addEventListener('fetch', (e) => {
   const req = e.request;

@@ -77,6 +77,82 @@ const suporta = () => 'Notification' in window && 'serviceWorker' in navigator;
 const ehIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (/macintosh/i.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
 const instalado = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 
+/* ---------- Push: aviso com o app fechado, enviado pelo script da planilha ---------- */
+
+const SERVIDOR = N.servidorPush || '';
+const temPush = () => !!SERVIDOR && suporta() && 'PushManager' in window;
+let chaveVapid = null;
+
+const b64url = (s) => {
+  const b = atob(s.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - (s.length % 4)) % 4));
+  return Uint8Array.from(b, (c) => c.charCodeAt(0));
+};
+const mesmaChave = (a, b) => a && b && a.byteLength === b.byteLength && new Uint8Array(a).every((x, i) => x === b[i]);
+
+async function obterChave() {
+  if (chaveVapid) return chaveVapid;
+  chaveVapid = (await ler('pushChave').catch(() => null)) || null;
+  try {
+    const r = await fetch(`${SERVIDOR}?acao=chave`, { cache: 'no-store' });
+    const j = await r.json();
+    if (j.chave) { chaveVapid = j.chave; gravar('pushChave', j.chave).catch(() => {}); }
+  } catch { /* sem rede: usa a chave guardada */ }
+  return chaveVapid;
+}
+
+async function enviarAoServidor(corpo) {
+  const r = await fetch(SERVIDOR, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(corpo) });
+  return r.json();
+}
+
+const aparelho = () => {
+  const ua = navigator.userAgent;
+  const so = /iphone|ipad/i.test(ua) ? 'iPhone/iPad' : /android/i.test(ua) ? 'Android' : /windows/i.test(ua) ? 'Windows' : /mac/i.test(ua) ? 'Mac' : 'Outro';
+  return `${so}${instalado() ? ', app instalado' : ', navegador'}`;
+};
+
+// Cria (ou renova) a inscrição de push e informa perfil e tipos ao script.
+async function assinarPush() {
+  if (!temPush()) return false;
+  const chave = await obterChave();
+  if (!chave) return false;
+  const reg = await navigator.serviceWorker.ready;
+  const k = b64url(chave);
+  let sub = await reg.pushManager.getSubscription();
+  if (sub && !mesmaChave(sub.options?.applicationServerKey, k)) { await sub.unsubscribe().catch(() => {}); sub = null; }
+  if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: k });
+  const r = await enviarAoServidor({
+    acao: 'assinar', assinatura: sub.toJSON(), perfil: pref.notif.perfil,
+    tipos: TIPOS.filter((t) => pref.notif.tipos[t]), aparelho: aparelho(),
+  });
+  if (!r.ok) throw new Error(r.erro || 'O servidor recusou a inscrição.');
+  await gravar('push', { url: SERVIDOR, id: r.id });
+  pref.notif.push = true;
+  salvarPref();
+  return true;
+}
+
+async function cancelarPush() {
+  pref.notif.push = false;
+  salvarPref();
+  if (!temPush()) return;
+  try {
+    const reg = await navigator.serviceWorker.ready;
+    const sub = await reg.pushManager.getSubscription();
+    if (sub) {
+      await enviarAoServidor({ acao: 'cancelar', assinatura: sub.toJSON() }).catch(() => {});
+      await sub.unsubscribe();
+    }
+  } catch { /* nada a desfazer */ }
+}
+
+let renovar = null;
+function renovarPush() {
+  if (!pref.notif.push || !temPush()) return;
+  clearTimeout(renovar);
+  renovar = setTimeout(() => assinarPush().catch(() => {}), 800);
+}
+
 function textoNotificacao(lista) {
   if (lista.length === 1) {
     const e = lista[0];
@@ -99,6 +175,8 @@ async function mostrarNoSistema(titulo, corpo) {
 async function notificar(lista) {
   const { titulo, corpo } = textoNotificacao(lista);
   const podeSistema = pref.notif.sistema && suporta() && Notification.permission === 'granted';
+  // Com o push ativo, quem notifica em segundo plano é o script da planilha (evita aviso em dobro).
+  if (document.visibilityState === 'hidden' && podeSistema && pref.notif.push) return;
   if (document.visibilityState === 'hidden' && podeSistema) {
     try { await mostrarNoSistema(titulo, corpo); return; } catch { /* segue para o aviso na tela */ }
   }
@@ -115,11 +193,20 @@ async function ativarSistema() {
     aviso('No iPhone, instale o app na Tela de Início e ative as notificações por ele.', { duracao: 9000 });
     return;
   }
+  let pushOk = false;
+  let falhaPush = '';
+  // A inscrição de push pede a permissão no mesmo toque (exigência do iPhone).
+  if (temPush() && Notification.permission !== 'denied') {
+    try { pushOk = await assinarPush(); } catch (e) { falhaPush = e.message; }
+  }
   const r = Notification.permission === 'default' ? await Notification.requestPermission() : Notification.permission;
   pref.notif.sistema = r === 'granted';
+  if (r !== 'granted') pref.notif.push = false;
   salvarPref();
-  if (r === 'granted') aviso('Notificações ativadas neste aparelho.');
-  else aviso('As notificações estão bloqueadas. Libere nas configurações do navegador, em Permissões do site.', { tom: 'erro', duracao: 9000 });
+  if (r !== 'granted') aviso('As notificações estão bloqueadas. Libere nas configurações do navegador, em Permissões do site.', { tom: 'erro', duracao: 9000 });
+  else if (pushOk) aviso('Notificações ativadas neste aparelho, inclusive com o app fechado.');
+  else if (temPush()) aviso(`Notificações ativadas com o app aberto. Não foi possível registrar o aviso com o app fechado${falhaPush ? `: ${falhaPush}` : ''}.`, { tom: 'erro', duracao: 9000 });
+  else aviso('Notificações ativadas neste aparelho.');
   renderTela();
 }
 
@@ -268,14 +355,18 @@ function estadoSistema() {
   if (!suporta()) return { texto: 'Este navegador não oferece notificações.', botao: false };
   if (ehIOS() && !instalado()) return { texto: 'No iPhone, as notificações funcionam com o app instalado na Tela de Início (iOS 16.4 ou mais recente).', botao: false };
   if (Notification.permission === 'denied') return { texto: 'Bloqueadas pelo navegador. Para liberar, abra as permissões do site e permita notificações.', botao: false };
-  if (Notification.permission === 'granted' && pref.notif.sistema) return { texto: 'Ativadas neste aparelho.', botao: 'desativar' };
+  if (Notification.permission === 'granted' && pref.notif.sistema) {
+    if (pref.notif.push) return { texto: 'Ativadas neste aparelho, também com o app fechado.', botao: 'desativar' };
+    if (temPush()) return { texto: 'Ativadas só com o app aberto. Toque em Reativar para receber também com o app fechado.', botao: 'reativar' };
+    return { texto: 'Ativadas neste aparelho enquanto o app estiver aberto.', botao: 'desativar' };
+  }
   return { texto: 'Desativadas neste aparelho. Os avisos continuam na tela Avisos.', botao: 'ativar' };
 }
 
 function blocoConfig() {
   const st = estadoSistema();
-  const botoes = st.botao === 'ativar'
-    ? '<button type="button" class="botao" data-notif="ativar">Ativar notificações neste aparelho</button>'
+  const botoes = st.botao === 'ativar' || st.botao === 'reativar'
+    ? `<div class="botoes-linha"><button type="button" class="botao" data-notif="ativar">${st.botao === 'ativar' ? 'Ativar notificações neste aparelho' : 'Reativar com o app fechado'}</button>${st.botao === 'reativar' ? '<button type="button" class="botao-link" data-notif="desativar">Desativar</button>' : ''}</div>`
     : st.botao === 'desativar'
       ? '<div class="botoes-linha"><button type="button" class="botao botao-secundario" data-notif="testar">Enviar notificação de teste</button><button type="button" class="botao-link" data-notif="desativar">Desativar</button></div>'
       : '';
@@ -286,7 +377,9 @@ function blocoConfig() {
     </fieldset>
     <p class="cfg-info">Notificações do sistema: ${esc(st.texto)}</p>
     ${botoes}
-    <p class="cfg-info">O app avisa enquanto estiver aberto, mesmo em segundo plano. Para receber aviso com o app fechado, use o envio por e-mail descrito no README (script do Google na própria planilha).</p>
+    <p class="cfg-info">${temPush()
+    ? 'Com o app fechado, o script da planilha confere as mudanças a cada 10 minutos e envia a notificação a este aparelho. No iPhone, isso exige o app instalado na Tela de Início.'
+    : 'O app avisa enquanto estiver aberto. Com o app fechado, o aviso chega por e-mail, pelo script da planilha.'}</p>
   </section>`;
 }
 
@@ -313,7 +406,7 @@ function configurar() {
     const nt = e.target.closest('[data-notif]');
     if (!nt) return;
     if (nt.dataset.notif === 'ativar') await ativarSistema();
-    if (nt.dataset.notif === 'desativar') { pref.notif.sistema = false; salvarPref(); renderTela(); aviso('Notificações desativadas neste aparelho.'); }
+    if (nt.dataset.notif === 'desativar') { pref.notif.sistema = false; await cancelarPush(); renderTela(); aviso('Notificações desativadas neste aparelho.'); }
     if (nt.dataset.notif === 'testar') {
       try { await mostrarNoSistema('Teste de notificação', 'As notificações do Acervo 65ª ZE estão funcionando neste aparelho.'); }
       catch { aviso('Não foi possível mostrar a notificação.', { tom: 'erro' }); }
@@ -322,10 +415,10 @@ function configurar() {
   document.addEventListener('change', (e) => {
     const t = e.target;
     if (t.matches('[data-perfil-avisos]')) {
-      pref.notif.perfil = t.value; salvarPref(); atualizarContador(); renderTela();
+      pref.notif.perfil = t.value; salvarPref(); atualizarContador(); renderTela(); renovarPush();
       document.getElementById(t.id)?.focus();
     }
-    if (t.dataset.tipoAviso) { pref.notif.tipos[t.dataset.tipoAviso] = t.checked; salvarPref(); atualizarContador(); }
+    if (t.dataset.tipoAviso) { pref.notif.tipos[t.dataset.tipoAviso] = t.checked; salvarPref(); atualizarContador(); renovarPush(); }
   });
 }
 
@@ -335,3 +428,9 @@ extensoes.telas.avisos = renderAvisos;
 extensoes.configuracoes.push(blocoConfig);
 extensoes.aoNavegar.push(aoNavegar);
 configurar();
+// Mantém a inscrição em dia no servidor (o navegador pode trocá-la) e deixa a chave pronta para o toque em Ativar.
+if (temPush()) {
+  obterChave().catch(() => {});
+  if (pref.notif.push && Notification.permission === 'granted') setTimeout(() => assinarPush().catch(() => {}), 4000);
+  else if (pref.notif.push) { pref.notif.push = false; salvarPref(); }
+}

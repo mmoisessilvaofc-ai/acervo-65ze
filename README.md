@@ -114,6 +114,16 @@ O arquivo `apps-script/Notificacoes.gs` faz a mesma comparação dentro da plani
 
 Para receber como notificação no celular sem e-mail, instale o app gratuito ntfy (Android ou iPhone), assine um tópico com nome difícil de adivinhar (por exemplo `acervo65ze-` seguido de letras aleatórias) e escreva esse nome na coluna "Tópico ntfy". Os tópicos do ntfy.sh são públicos para quem souber o nome; a mensagem leva número do processo, classe, tarefa e nome do responsável. Se isso não for aceitável, deixe a coluna vazia e use só o e-mail.
 
+### Notificação no celular com o app fechado (push)
+
+O mesmo script envia a notificação ao celular pelo próprio app. Para ligar, uma vez:
+
+1. No editor do Apps Script, clique em **Implantar > Nova implantação**, escolha o tipo **App da Web**, em "Executar como" escolha **Eu** e em "Quem pode acessar" escolha **Qualquer pessoa**. Clique em **Implantar** e copie a URL que termina em `/exec`.
+2. Cole essa URL em `js/config.js`, campo `notificacoes.servidorPush`, e publique o app.
+3. Em cada celular, abra o app instalado, vá em Configurações, escolha quem acompanhar e toque em **Ativar notificações neste aparelho**.
+
+Cada aparelho ativado aparece na aba **Aparelhos do app**, com o servidor ou setor que acompanha e os tipos de aviso. A cada verificação (10 minutos), o script manda ao aparelho um sinal sem conteúdo; o app busca o texto no script e mostra a notificação. A URL do app da Web é pública, mas só registra endereços dos serviços de push do Google, da Apple, da Mozilla e da Microsoft, e o texto de um aviso só é entregue a quem tem o identificador do aparelho. Ao trocar o código do script, use **Implantar > Gerenciar implantações > Editar > Nova versão**, para a URL continuar a mesma.
+
 Para parar os envios, execute `removerNotificacoes`. A conta Gmail comum tem limite de 100 destinatários por dia no envio por script; contas Google Workspace têm limite maior.
 
 ## 7. Mudar colunas, filtros e indicadores

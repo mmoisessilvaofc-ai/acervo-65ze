@@ -299,7 +299,10 @@ async function instalar() {
 function registrarSW() {
   if (!('serviceWorker' in navigator)) return;
   // Ao tocar numa notificação, o service worker pede para abrir a tela de avisos.
-  navigator.serviceWorker.addEventListener('message', (e) => { if (e.data?.tipo === 'abrir') irPara(e.data.tela || 'avisos', { foco: true }); });
+  navigator.serviceWorker.addEventListener('message', (e) => {
+    if (e.data?.tipo === 'abrir') irPara(e.data.tela || 'avisos', { foco: true });
+    if (e.data?.tipo === 'atualizar') atualizar();
+  });
   let recarregando = false;
   const tinhaControle = !!navigator.serviceWorker.controller; // na primeira instalação não recarrega
   navigator.serviceWorker.addEventListener('controllerchange', () => {

@@ -5,7 +5,7 @@ export const CONFIG = {
   app: {
     nome: 'Acervo 65ª ZE',
     descricao: 'Gestão do acervo da 65ª Zona Eleitoral de Imperatriz/MA',
-    versao: '1.2.0',
+    versao: '1.3.0',
   },
 
   fonte: {
@@ -95,6 +95,9 @@ export const CONFIG = {
       tarefa: ['Mudança de tarefa', false],
     },
     guardarDias: 30, // avisos mais antigos são apagados
+    // URL do script da planilha publicado como app da Web (termina em /exec).
+    // Com ela, o celular recebe notificação mesmo com o app fechado. Vazio = desligado.
+    servidorPush: '',
   },
 
   // Ordenação inicial da lista de registros.

@@ -10,6 +10,12 @@
  * A cada 10 minutos o script compara a aba Processos com a leitura anterior e envia,
  * a cada pessoa, um único e-mail com as mudanças que lhe interessam.
  * Nenhuma célula da aba Processos é alterada.
+ *
+ * Notificação no celular pelo próprio app (push): depois de instalar, publique este
+ * script como app da Web (Implantar > Nova implantação > App da Web, executar como
+ * "Eu", acesso "Qualquer pessoa") e informe a URL terminada em /exec em
+ * js/config.js, campo notificacoes.servidorPush. Cada aparelho que ativar as
+ * notificações no app fica registrado na aba "Aparelhos do app".
  */
 
 var AV_CONFIG = {
@@ -340,6 +346,9 @@ function av_enviar_(eventos, teste) {
     }
     registro.push([new Date(), d.nome, meus.length, situacao.join('; ') || 'sem e-mail nem tópico', linhas.join('\n').slice(0, 45000)]);
   });
+  // Notificação no celular pelo próprio app (aparelhos que ativaram em Configurações).
+  try { registro = registro.concat(av_pushEnviar_(eventos, teste)); }
+  catch (err) { registro.push([new Date(), 'Aparelhos do app', eventos.length, 'push falhou: ' + err.message, '']); }
   if (registro.length) av_registrar_(registro);
 }
 
@@ -359,4 +368,246 @@ function av_registrar_(linhas) {
   // Mantém só as 2.000 linhas mais recentes.
   var excesso = aba.getLastRow() - 1 - 2000;
   if (excesso > 0) aba.deleteRows(2, excesso);
+}
+
+/* ===================================================================
+ * Notificação push no app (Web Push com VAPID, sem conteúdo cifrado)
+ *
+ * O aviso chega ao aparelho sem conteúdo; o app então busca o texto em
+ * doGet (acao=pendente) e mostra a notificação.
+ * =================================================================== */
+
+var AV_PUSH = {
+  aba: 'Aparelhos do app',
+  maxAparelhos: 300,
+  servicos: /^https:\/\/([a-z0-9-]+\.)*(googleapis\.com|push\.apple\.com|push\.services\.mozilla\.com|notify\.windows\.com)\//i
+};
+
+// Endereços do app da Web: chave pública, assinatura e texto pendente.
+function doGet(e) {
+  var p = (e && e.parameter) || {};
+  if (p.acao === 'chave') return av_json_({ chave: av_vapid_().publica });
+  if (p.acao === 'pendente' && p.id) {
+    var t = CacheService.getScriptCache().get('pend_' + p.id);
+    return av_json_(t ? JSON.parse(t) : {});
+  }
+  return av_json_({ ok: true, app: 'Acervo 65ª ZE' });
+}
+
+function doPost(e) {
+  var corpo = {};
+  try { corpo = JSON.parse((e && e.postData && e.postData.contents) || '{}'); } catch (err) { return av_json_({ ok: false, erro: 'JSON inválido' }); }
+  var a = corpo.assinatura || {};
+  if (!a.endpoint || !AV_PUSH.servicos.test(a.endpoint)) return av_json_({ ok: false, erro: 'Endereço de push não aceito' });
+  var trava = LockService.getScriptLock();
+  if (!trava.tryLock(20000)) return av_json_({ ok: false, erro: 'Ocupado, tente de novo' });
+  try {
+    var id = av_idAparelho_(a.endpoint);
+    var aba = av_abaAparelhos_();
+    var dados = aba.getDataRange().getValues();
+    var linha = -1;
+    for (var i = 1; i < dados.length; i++) if (dados[i][0] === id) { linha = i + 1; break; }
+    if (corpo.acao === 'cancelar') {
+      if (linha > 0) aba.deleteRow(linha);
+      return av_json_({ ok: true });
+    }
+    var tipos = (corpo.tipos || []).filter(function (t) { return AV_TIPOS.indexOf(t) >= 0; }).join(',');
+    var perfil = String(corpo.perfil || '').slice(0, 80);
+    var valores = [id, perfil, tipos, a.endpoint, (a.keys && a.keys.p256dh) || '', (a.keys && a.keys.auth) || '',
+      linha > 0 ? dados[linha - 1][6] : new Date(), new Date(), String(corpo.aparelho || '').slice(0, 120)];
+    if (linha > 0) aba.getRange(linha, 1, 1, valores.length).setValues([valores]);
+    else {
+      if (dados.length - 1 >= AV_PUSH.maxAparelhos) return av_json_({ ok: false, erro: 'Limite de aparelhos atingido' });
+      aba.appendRow(valores);
+    }
+    return av_json_({ ok: true, id: id });
+  } finally {
+    trava.releaseLock();
+  }
+}
+
+function av_json_(o) {
+  return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
+}
+
+function av_abaAparelhos_() {
+  var ss = av_planilha_();
+  var aba = ss.getSheetByName(AV_PUSH.aba);
+  if (!aba) {
+    aba = ss.insertSheet(AV_PUSH.aba);
+    aba.getRange(1, 1, 1, 9).setValues([['ID', 'Acompanha', 'Tipos', 'Endereço de push', 'p256dh', 'auth', 'Ativado em', 'Atualizado em', 'Aparelho']]).setFontWeight('bold');
+    aba.setFrozenRows(1);
+  }
+  return aba;
+}
+
+function av_idAparelho_(endpoint) {
+  return av_hex_(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, endpoint, Utilities.Charset.UTF_8)).slice(0, 32);
+}
+
+function av_pushEnviar_(eventos, teste) {
+  var ss = av_planilha_();
+  var aba = ss.getSheetByName(AV_PUSH.aba);
+  if (!aba || aba.getLastRow() < 2) return [];
+  var dados = aba.getDataRange().getValues();
+  var cache = CacheService.getScriptCache();
+  var registro = [];
+  var remover = [];
+  for (var i = 1; i < dados.length; i++) {
+    var l = dados[i];
+    var id = l[0], perfil = String(l[1] || ''), tipos = String(l[2] || '').split(','), endpoint = l[3];
+    if (!id || !endpoint) continue;
+    var meus = teste ? eventos : eventos.filter(function (e) {
+      return tipos.indexOf(e.tipo) >= 0 && (!perfil || e.quem.indexOf(perfil) >= 0);
+    });
+    if (!meus.length) continue;
+    var msg = teste ? { titulo: 'Teste de notificação', corpo: 'As notificações do Acervo 65ª ZE chegam a este aparelho.' } : av_textoPush_(meus);
+    msg.quando = Date.now();
+    cache.put('pend_' + id, JSON.stringify(msg), 21600);
+    var codigo;
+    try { codigo = av_pushPost_(endpoint); } catch (err) { codigo = 'erro ' + err.message; }
+    if (codigo === 404 || codigo === 410) remover.push(i + 1);
+    registro.push([new Date(), 'Aparelho (' + (perfil || 'unidade') + ')', meus.length,
+      'push ' + codigo + (codigo === 404 || codigo === 410 ? ', aparelho removido' : ''), msg.titulo + '\n' + msg.corpo]);
+  }
+  remover.reverse().forEach(function (r) { aba.deleteRow(r); });
+  return registro;
+}
+
+function av_textoPush_(lista) {
+  if (lista.length === 1) {
+    return { titulo: AV_CONFIG.tipos[lista[0].tipo][0], corpo: lista[0].chave + '\n' + lista[0].texto };
+  }
+  var cont = {};
+  lista.forEach(function (e) { cont[e.tipo] = (cont[e.tipo] || 0) + 1; });
+  return {
+    titulo: lista.length + ' avisos no acervo',
+    corpo: Object.keys(cont).map(function (t) { return AV_CONFIG.tipos[t][0] + ': ' + cont[t]; }).join('\n')
+  };
+}
+
+function av_pushPost_(endpoint) {
+  var v = av_vapid_();
+  var origem = endpoint.match(/^https:\/\/[^\/]+/)[0];
+  var jwt = av_jwtES256_({ aud: origem, exp: Math.floor(Date.now() / 1000) + 12 * 3600, sub: AV_CONFIG.urlApp }, v.privada);
+  var r = UrlFetchApp.fetch(endpoint, {
+    method: 'post', muteHttpExceptions: true, payload: '',
+    headers: { TTL: '86400', Urgency: 'high', Authorization: 'vapid t=' + jwt + ', k=' + v.publica }
+  });
+  return r.getResponseCode();
+}
+
+/* ---------- Chaves VAPID e assinatura ES256 (P-256) ---------- */
+
+var AV_EC = {
+  p: BigInt('0xffffffff00000001000000000000000000000000ffffffffffffffffffffffff'),
+  n: BigInt('0xffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632551'),
+  gx: BigInt('0x6b17d1f2e12c4247f8bce6e563a440f277037d812deb33a0f4a13945d898c296'),
+  gy: BigInt('0x4fe342e2fe1a7f9b8ee7eb4a7c0f9e162bce33576b315ececbb6406837bf51f5')
+};
+
+function av_vapid_() {
+  var props = PropertiesService.getScriptProperties();
+  var salvo = props.getProperty('acervoAvisos_vapid');
+  if (salvo) return JSON.parse(salvo);
+  var d = BigInt(0);
+  while (d === BigInt(0)) d = av_aleatorio_() % AV_EC.n;
+  var P = av_ecMul_(d, [AV_EC.gx, AV_EC.gy]);
+  var publica = [4].concat(av_bytes32_(P[0]), av_bytes32_(P[1]));
+  var chaves = { privada: d.toString(16), publica: av_b64url_(publica) };
+  props.setProperty('acervoAvisos_vapid', JSON.stringify(chaves));
+  return chaves;
+}
+
+// 256 bits a partir de UUIDs aleatórios do Google, passados por SHA-256.
+function av_aleatorio_(extra) {
+  var semente = [Utilities.getUuid(), Utilities.getUuid(), Utilities.getUuid(), Date.now(), extra || ''].join('|');
+  return BigInt('0x' + av_hex_(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, semente, Utilities.Charset.UTF_8)));
+}
+
+function av_jwtES256_(claims, privadaHex) {
+  var cab = av_b64url_(av_utf8_(JSON.stringify({ typ: 'JWT', alg: 'ES256' })));
+  var dados = cab + '.' + av_b64url_(av_utf8_(JSON.stringify(claims)));
+  var h = BigInt('0x' + av_hex_(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, dados, Utilities.Charset.UTF_8)));
+  var d = BigInt('0x' + privadaHex);
+  var n = AV_EC.n;
+  for (;;) {
+    var k = av_aleatorio_(privadaHex + dados) % n;
+    if (k === BigInt(0)) continue;
+    var R = av_ecMul_(k, [AV_EC.gx, AV_EC.gy]);
+    var r = R[0] % n;
+    if (r === BigInt(0)) continue;
+    var s = (av_inv_(k, n) * ((h + r * d) % n)) % n;
+    if (s === BigInt(0)) continue;
+    return dados + '.' + av_b64url_(av_bytes32_(r).concat(av_bytes32_(s)));
+  }
+}
+
+function av_mod_(a, m) { var r = a % m; return r < BigInt(0) ? r + m : r; }
+
+function av_inv_(a, m) {
+  var t = BigInt(0), nt = BigInt(1), r = m, nr = av_mod_(a, m);
+  while (nr !== BigInt(0)) {
+    var q = r / nr;
+    var tmp = t - q * nt; t = nt; nt = tmp;
+    tmp = r - q * nr; r = nr; nr = tmp;
+  }
+  return av_mod_(t, m);
+}
+
+// Multiplicação escalar em coordenadas jacobianas (a = -3).
+function av_ecMul_(k, P) {
+  var p = AV_EC.p;
+  var Z0 = BigInt(0), U = BigInt(1), N2 = BigInt(2), N3 = BigInt(3), N4 = BigInt(4), N8 = BigInt(8);
+  var dbl = function (A) {
+    if (A[2] === Z0 || A[1] === Z0) return [U, U, Z0];
+    var X = A[0], Y = A[1], Z = A[2];
+    var YY = Y * Y % p, S = N4 * X * YY % p, ZZ = Z * Z % p;
+    var M = N3 * av_mod_(X - ZZ, p) * ((X + ZZ) % p) % p;
+    var X3 = av_mod_(M * M - N2 * S, p);
+    var Y3 = av_mod_(M * av_mod_(S - X3, p) - N8 * YY * YY, p);
+    var Z3 = N2 * Y * Z % p;
+    return [X3, Y3, Z3];
+  };
+  var add = function (A, B) {
+    if (A[2] === Z0) return B;
+    if (B[2] === Z0) return A;
+    var Z1Z1 = A[2] * A[2] % p, Z2Z2 = B[2] * B[2] % p;
+    var U1 = A[0] * Z2Z2 % p, U2 = B[0] * Z1Z1 % p;
+    var S1 = A[1] * B[2] % p * Z2Z2 % p, S2 = B[1] * A[2] % p * Z1Z1 % p;
+    if (U1 === U2) return S1 === S2 ? dbl(A) : [U, U, Z0];
+    var H = av_mod_(U2 - U1, p), R = av_mod_(S2 - S1, p);
+    var HH = H * H % p, HHH = H * HH % p, V = U1 * HH % p;
+    var X3 = av_mod_(R * R - HHH - N2 * V, p);
+    var Y3 = av_mod_(R * av_mod_(V - X3, p) - S1 * HHH, p);
+    var Z3 = A[2] * B[2] % p * H % p;
+    return [X3, Y3, Z3];
+  };
+  var Q = [U, U, Z0];
+  var G = [P[0], P[1], U];
+  var bits = k.toString(2);
+  for (var i = 0; i < bits.length; i++) {
+    Q = dbl(Q);
+    if (bits[i] === '1') Q = add(Q, G);
+  }
+  var zi = av_inv_(Q[2], p), zi2 = zi * zi % p;
+  return [Q[0] * zi2 % p, Q[1] * zi2 % p * zi % p];
+}
+
+function av_bytes32_(x) {
+  var h = x.toString(16);
+  while (h.length < 64) h = '0' + h;
+  var b = [];
+  for (var i = 0; i < 64; i += 2) b.push(parseInt(h.substr(i, 2), 16));
+  return b;
+}
+
+function av_hex_(bytes) {
+  return bytes.map(function (b) { var v = (b + 256) % 256; return (v < 16 ? '0' : '') + v.toString(16); }).join('');
+}
+
+function av_utf8_(s) { return Utilities.newBlob(s).getBytes(); }
+
+function av_b64url_(bytes) {
+  return Utilities.base64EncodeWebSafe(bytes.map(function (b) { return b > 127 ? b - 256 : b; })).replace(/=+$/, '');
 }
