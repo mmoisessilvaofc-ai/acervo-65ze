@@ -134,13 +134,22 @@ code { font-size: 0.9em; background: var(--superficie-2); padding: 1px 4px; bord
 main { padding: var(--e-4) var(--e-4) calc(var(--alt-inferior) + var(--e-8) + env(safe-area-inset-bottom)); max-width: 1480px; margin: 0 auto; outline: none; }
 
 .inferior {
-  position: fixed; inset: auto 0 0 0; z-index: 30; display: grid; grid-template-columns: repeat(3, 1fr);
+  position: fixed; inset: auto 0 0 0; z-index: 30; display: grid; grid-template-columns: repeat(4, 1fr);
   height: calc(var(--alt-inferior) + env(safe-area-inset-bottom)); padding-bottom: env(safe-area-inset-bottom);
   background: var(--superficie); border-top: 1px solid var(--linha);
 }
 .inf-item { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; color: var(--texto-2); text-decoration: none; font-size: var(--t-12); font-weight: 500; min-height: 44px; }
 .inf-item[aria-current='page'] { color: var(--tinta); }
 .inf-item[aria-current='page'] .ic { background: var(--acento-suave); border-radius: var(--r-cheio); width: 56px; padding: 0 18px; }
+
+/* Ícone com contador de avisos não lidos */
+.ic-caixa { position: relative; display: inline-grid; place-items: center; flex: none; }
+.contador-avisos {
+  position: absolute; top: -6px; right: -10px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: var(--r-cheio);
+  background: var(--alerta); color: var(--sobre-tinta); font: 600 11px/18px var(--f-corpo); text-align: center; font-variant-numeric: tabular-nums;
+  box-shadow: 0 0 0 2px var(--superficie);
+}
+.inf-item[aria-current='page'] .contador-avisos { right: 6px; }
 
 .puxar {
   position: fixed; top: calc(var(--alt-topo) + env(safe-area-inset-top)); left: 50%; z-index: 15; width: 40px; height: 40px;
@@ -447,6 +456,36 @@ th.n .th-botao { justify-content: flex-end; }
 @keyframes entrar { from { opacity: 0; transform: translateY(8px); } }
 
 /* ---------- Tablet ---------- */
+/* ---------- Avisos ---------- */
+.avisos-topo { display: grid; grid-template-columns: minmax(0, 1fr); margin-bottom: var(--e-5); max-width: 420px; }
+.secao-titulo { font-size: var(--t-18); font-weight: 650; margin: 0 0 var(--e-3); }
+.kpi-prazo { border-left: 4px solid var(--prazo); }
+.kpi-prazo .kpi-valor { color: var(--prazo); }
+.kpi-dica { font-size: var(--t-12); color: var(--texto-2); }
+button.kpi:disabled { cursor: default; opacity: 0.75; }
+button.kpi:disabled:hover { border-color: var(--linha); }
+.historico { margin-top: var(--e-6); }
+.historico-topo { display: flex; align-items: center; justify-content: space-between; gap: var(--e-3); flex-wrap: wrap; }
+.historico-topo .secao-titulo { margin: 0; }
+.dia-titulo { font: 600 var(--t-12)/1.4 var(--f-corpo); text-transform: uppercase; letter-spacing: 0.06em; color: var(--texto-2); margin: var(--e-5) 0 var(--e-2); }
+.eventos { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--e-2); }
+.evento {
+  display: grid; gap: var(--e-1); width: 100%; text-align: left; padding: var(--e-3) var(--e-4); cursor: pointer;
+  background: var(--superficie); color: var(--texto); border: 1px solid var(--linha); border-radius: var(--r-2); font: inherit;
+  transition: border-color var(--d-rapida);
+}
+.evento:hover { border-color: var(--acento); }
+.evento-novo { border-left: 4px solid var(--acento); background: color-mix(in srgb, var(--acento-suave) 45%, var(--superficie)); }
+.evento-topo { display: flex; align-items: center; justify-content: space-between; gap: var(--e-2); }
+.evento-topo time { font-size: var(--t-12); color: var(--texto-2); font-variant-numeric: tabular-nums; }
+.evento-processo { font-weight: 600; color: var(--tinta); }
+.evento-texto { font-size: var(--t-14); }
+.evento-quem { font-size: var(--t-12); color: var(--texto-2); }
+.vazio-avisos p { margin: 0 0 var(--e-2); }
+.campo-tipos { border: 0; margin: 0; padding: 0; display: grid; gap: 0; }
+.campo-tipos legend { font-size: var(--t-14); color: var(--texto-2); margin-bottom: var(--e-1); padding: 0; }
+.botoes-linha { display: flex; flex-wrap: wrap; align-items: center; gap: var(--e-2); }
+
 @media (min-width: 600px) {
   .grade-kpi { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .grade-kpi > .kpi:last-child:nth-child(odd) { grid-column: auto; }
@@ -474,7 +513,7 @@ th.n .th-botao { justify-content: flex-end; }
   .nav-item { display: flex; align-items: center; gap: var(--e-3); min-height: 44px; padding: 0 14px; border-radius: var(--r-2); color: var(--texto-2); text-decoration: none; font-weight: 500; font-size: var(--t-14); white-space: nowrap; }
   .nav-item:hover { background: var(--superficie-2); color: var(--texto); }
   .nav-item[aria-current='page'] { background: var(--acento-suave); color: var(--tinta); }
-  .nav-item span { display: none; }
+  .nav-item > span:not(.ic-caixa) { display: none; }
   .lateral-rodape { margin-top: auto; display: grid; gap: var(--e-2); }
   .lateral-rodape .botao-instalar span { display: none; }
   .lateral-rodape .botao-instalar { padding: 0; }
@@ -487,11 +526,11 @@ th.n .th-botao { justify-content: flex-end; }
 /* ---------- Computador ---------- */
 @media (min-width: 1024px) {
   .lateral { width: var(--larg-lateral); }
-  .marca-texto, .nav-item span, .lateral-rodape .botao-instalar span { display: block; }
+  .marca-texto, .nav-item > span:not(.ic-caixa), .lateral-rodape .botao-instalar span { display: block; }
   .lateral-rodape .botao-instalar { padding: 0 var(--e-4); }
   .recolher { display: inline-grid; justify-self: end; }
   .recolhida .lateral { width: 72px; }
-  .recolhida .marca-texto, .recolhida .nav-item span, .recolhida .lateral-rodape .botao-instalar span { display: none; }
+  .recolhida .marca-texto, .recolhida .nav-item > span:not(.ic-caixa), .recolhida .lateral-rodape .botao-instalar span { display: none; }
   .recolhida .lateral-rodape .botao-instalar { padding: 0; }
   .recolhida .recolher { justify-self: center; }
   .recolhida .recolher .ic { transform: rotate(180deg); }
@@ -510,6 +549,8 @@ th.n .th-botao { justify-content: flex-end; }
 
 @media (min-width: 1280px) {
   .grade-kpi { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+  .grade-kpi.grade-avisos { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .eventos { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 @media (prefers-reduced-motion: reduce) {

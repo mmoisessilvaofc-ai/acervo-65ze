@@ -12,6 +12,9 @@ css/app.css             tokens de design e layout
 js/config.js            configuração: planilha, colunas, filtros, indicadores
 js/dados.js             leitura do CSV, conversão de tipos, cache, comparação
 js/ui.js                telas, lista, filtros, detalhe
+js/eventos.js           detecção de mudanças entre duas leituras (avisos)
+js/avisos.js            tela Avisos, contador e notificações no aparelho
+apps-script/            script do Google que envia os avisos por e-mail com o app fechado
 js/graficos.js          gráficos em SVG próprio
 js/formato.js           formatos do Brasil e escape de HTML
 js/app.js               inicialização, atualização, instalação
@@ -80,7 +83,40 @@ Processos novos ou alterados desde a última abertura recebem o selo "Novo" ou "
 
 Sem internet, o app abre com a última leitura guardada e avisa "Dados de [data e hora]". Uma falha de rede nunca apaga os dados guardados.
 
-## 6. Mudar colunas, filtros e indicadores
+## 6. Avisos e notificações
+
+A cada leitura o app compara a planilha com a leitura anterior e registra na tela Avisos (ícone de sino):
+
+- processo novo no acervo;
+- atribuição de responsável (processamento, minuta ou acompanhamento), com o nome anterior;
+- processo que passou de 30 dias parado;
+- processo que chegou a 25 dias parado na mesma tarefa (aviso de antecedência);
+- processo marcado como prioritário;
+- e, se ativados em Configurações, saída do acervo, mudança de tarefa e mudança na pendência de julgamento.
+
+O campo "Acompanhar" escolhe de quem são os avisos: todos os processos da unidade ou só os de um servidor ou setor. A mesma tela resume a situação atual (parados há mais de 30 dias, perto de 30 dias, pendentes de julgamento e prioritários pendentes); cada quadro abre a lista filtrada. O sino mostra quantos avisos ainda não foram vistos. O histórico fica só no aparelho, por 30 dias.
+
+### Notificação no aparelho
+
+Em Configurações, "Ativar notificações neste aparelho" pede permissão ao navegador. Com o app aberto, mesmo minimizado ou em outra aba, cada mudança vira notificação do sistema; com a janela à vista, aparece um aviso na tela. No iPhone, a notificação só funciona com o app instalado na Tela de Início (iOS 16.4 ou mais recente).
+
+Um app instalado a partir de um site não recebe aviso depois de fechado sem um servidor de envio. Para esse caso use o script abaixo, que roda nos servidores do Google.
+
+### Aviso com o app fechado (e-mail e, opcionalmente, ntfy)
+
+O arquivo `apps-script/Notificacoes.gs` faz a mesma comparação dentro da planilha, a cada 10 minutos, e manda um único e-mail por pessoa com as mudanças que lhe interessam. Instalação, feita uma vez pelo dono da planilha:
+
+1. Na planilha, abra **Extensões > Apps Script**.
+2. Clique em **+ > Script**, dê o nome `Notificacoes` e cole o conteúdo de `apps-script/Notificacoes.gs`. Os nomes das funções não colidem com scripts que já existam no projeto.
+3. Escolha a função `instalarNotificacoes` e clique em **Executar**. Autorize o acesso pedido (ler a planilha, enviar e-mail em seu nome, criar o gatilho e, se usar ntfy, acessar serviço externo).
+4. Na aba **Notificações** criada pelo script, preencha o e-mail de cada servidor ou setor, marque os tipos de aviso e marque **Ativo**. A linha "Unidade (todos os processos)" recebe tudo.
+5. Para conferir o envio, execute `testarNotificacoes`. Cada envio fica anotado na aba **Registro de notificações**.
+
+Para receber como notificação no celular sem e-mail, instale o app gratuito ntfy (Android ou iPhone), assine um tópico com nome difícil de adivinhar (por exemplo `acervo65ze-` seguido de letras aleatórias) e escreva esse nome na coluna "Tópico ntfy". Os tópicos do ntfy.sh são públicos para quem souber o nome; a mensagem leva número do processo, classe, tarefa e nome do responsável. Se isso não for aceitável, deixe a coluna vazia e use só o e-mail.
+
+Para parar os envios, execute `removerNotificacoes`. A conta Gmail comum tem limite de 100 destinatários por dia no envio por script; contas Google Workspace têm limite maior.
+
+## 7. Mudar colunas, filtros e indicadores
 
 Tudo fica em `js/config.js`:
 
@@ -92,12 +128,13 @@ Tudo fica em `js/config.js`:
 - `painel.indicadores`: os números do topo da tela Início (`contagem`, `soma` ou `media`, com condição opcional `onde`).
 - `painel.graficos`: os gráficos (`regua`, `barras`, `linha`, `rosca`) e a coluna de cada um.
 - `card`: o que aparece em cada cartão no celular.
+- `notificacoes`: limite de dias parado (30), antecedência do aviso (5 dias), colunas usadas na detecção e tipos de aviso com o padrão de cada um. Se mudar o limite aqui, mude também `AV_CONFIG` no início de `apps-script/Notificacoes.gs`.
 
 Cada pessoa também pode escolher as colunas visíveis em Configurações; a escolha fica salva no aparelho.
 
 Datas em `dd/mm/aaaa`, números com vírgula decimal, valores em R$, percentuais e Sim/Não são convertidos no fuso America/Fortaleza. Valores que não puderem ser convertidos aparecem como estão e são listados num aviso no fim da lista de processos.
 
-## 7. Publicar uma versão nova do app
+## 8. Publicar uma versão nova do app
 
 1. Altere os arquivos.
 2. Em `sw.js`, aumente a versão em `const VERSAO = 'acervo-65ze-v1.0.0'` (por exemplo, `v1.0.1`). Em `js/config.js`, atualize `versao`.

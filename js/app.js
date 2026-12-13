@@ -7,6 +7,7 @@ import {
   estado, pref, salvarPref, aplicarTema, aviso, irPara, renderTela, renderSinc, renderLista, renderGraficos,
   abrirDetalhe, abrirFiltros, abrirColunas, fecharFolha, prenderFoco, instalacao, versaoSW,
 } from './ui.js';
+import { carregarAvisos, processarLeitura, notificacoesAtivas } from './avisos.js';
 
 let base = null; // dados vistos na abertura anterior (comparação de novos e alterados)
 let emAndamento = null;
@@ -47,6 +48,7 @@ async function atualizar({ manual = false } = {}) {
       const r = await buscarPlanilha();
       const dados = { cabecalho: r.cabecalho, linhas: r.linhas, avisos: r.avisos, url: r.url, buscadoEm: Date.now() };
       const mudou = JSON.stringify([dados.cabecalho, dados.linhas]) !== JSON.stringify([ultimoDados?.cabecalho, ultimoDados?.linhas]);
+      const anterior = ultimoDados;
       ultimoDados = dados;
       await gravar('dados', dados);
       await gravar('ultimaVista', dados);
@@ -56,6 +58,7 @@ async function atualizar({ manual = false } = {}) {
       if (mudou || manual || antes === 'carregando' || antes === 'sincronizando') renderTela();
       if (manual) aviso(mudou ? 'Dados atualizados.' : 'Dados atualizados. Nenhuma mudança na planilha.');
       if (estado.aberto && mudou) abrirDetalhe(estado.aberto);
+      if (mudou && anterior) await processarLeitura(anterior, dados).catch(() => {});
     } catch (e) {
       estado.erro = e.message;
       estado.situacao = e.tipo === 'rede' ? 'offline' : 'erro';
@@ -76,6 +79,7 @@ async function iniciar() {
   configurarEventos();
   irPara((location.hash || '#inicio').slice(1));
 
+  await carregarAvisos().catch(() => {});
   base = (await ler('ultimaVista')) || null;
   const cache = await ler('dados');
   if (cache?.linhas) {
@@ -94,13 +98,15 @@ async function iniciar() {
 
 function agendar() {
   clearInterval(relogio);
-  relogio = setInterval(() => { if (document.visibilityState === 'visible') atualizar(); }, Math.max(1, pref.intervaloMin) * 60000);
+  // Em segundo plano o app só continua lendo a planilha se as notificações estiverem ativas.
+  relogio = setInterval(() => { if (document.visibilityState === 'visible' || notificacoesAtivas()) atualizar(); }, Math.max(1, pref.intervaloMin) * 60000);
 }
 
 /* ---------- Eventos ---------- */
 
 function aplicarFiltroUnico(coluna, valor) {
   estado.filtros = new Map([[coluna, new Set([valor])]]);
+  estado.filtroDias = null;
   estado.apenasMudancas = false;
   estado.busca = '';
   estado.pagina = 0;
@@ -134,7 +140,7 @@ function configurarEventos() {
     if (filtrar && !filtrar.disabled) { aplicarFiltroUnico(filtrar.dataset.filtrarColuna, filtrar.dataset.filtrarValor); return; }
 
     const ir = alvo.closest('[data-ir]');
-    if (ir) { estado.filtros = new Map(); estado.apenasMudancas = false; irPara(ir.dataset.ir, { foco: true }); return; }
+    if (ir) { estado.filtros = new Map(); estado.filtroDias = null; estado.apenasMudancas = false; irPara(ir.dataset.ir, { foco: true }); return; }
 
     const ord = alvo.closest('[data-ordenar]');
     if (ord) {
@@ -187,9 +193,10 @@ function configurarEventos() {
       case 'atualizar': atualizar({ manual: true }); break;
       case 'filtros': abrirFiltros(); break;
       case 'colunas': abrirColunas(); break;
-      case 'limpar-filtros': estado.filtros = new Map(); estado.busca = ''; estado.apenasMudancas = false; estado.pagina = 0; renderTela(); break;
+      case 'remover-filtro-dias': estado.filtroDias = null; estado.pagina = 0; renderLista(); break;
+      case 'limpar-filtros': estado.filtros = new Map(); estado.filtroDias = null; estado.busca = ''; estado.apenasMudancas = false; estado.pagina = 0; renderTela(); break;
       case 'alternar-mudancas': estado.apenasMudancas = !estado.apenasMudancas; estado.pagina = 0; renderLista(); break;
-      case 'ver-mudancas': estado.filtros = new Map(); estado.busca = ''; estado.apenasMudancas = true; estado.pagina = 0; irPara('registros', { foco: true }); break;
+      case 'ver-mudancas': estado.filtros = new Map(); estado.filtroDias = null; estado.busca = ''; estado.apenasMudancas = true; estado.pagina = 0; irPara('registros', { foco: true }); break;
       case 'colunas-padrao':
         pref.colunas = {}; salvarPref();
         document.querySelectorAll('[data-coluna-visivel]').forEach((c) => { const d = estado.porNome.get(c.dataset.colunaVisivel); c.checked = !!d?.visivel; });
@@ -291,6 +298,8 @@ async function instalar() {
 
 function registrarSW() {
   if (!('serviceWorker' in navigator)) return;
+  // Ao tocar numa notificação, o service worker pede para abrir a tela de avisos.
+  navigator.serviceWorker.addEventListener('message', (e) => { if (e.data?.tipo === 'abrir') irPara(e.data.tela || 'avisos', { foco: true }); });
   let recarregando = false;
   const tinhaControle = !!navigator.serviceWorker.controller; // na primeira instalação não recarrega
   navigator.serviceWorker.addEventListener('controllerchange', () => {

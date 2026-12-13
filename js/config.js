@@ -5,7 +5,7 @@ export const CONFIG = {
   app: {
     nome: 'Acervo 65ª ZE',
     descricao: 'Gestão do acervo da 65ª Zona Eleitoral de Imperatriz/MA',
-    versao: '1.1.0',
+    versao: '1.2.0',
   },
 
   fonte: {
@@ -73,6 +73,29 @@ export const CONFIG = {
       origem: ['Responsável pelo processamento', 'Responsável pela minuta', 'Responsável pelo acompanhamento na zona'],
     },
   ],
+
+  // Avisos: o que o app registra quando a planilha muda entre uma leitura e outra.
+  notificacoes: {
+    limiteDias: 30,       // processo parado além disso gera alerta
+    antecedenciaDias: 5,  // aviso "perto do limite" a partir de 25 dias parado
+    responsaveis: ['Responsável pelo processamento', 'Responsável pela minuta', 'Responsável pelo acompanhamento na zona'],
+    colunas: {
+      classe: 'Classe', tarefa: 'Tarefa atual', dias: 'Dias parado', alerta: 'Alerta',
+      valorAlerta: 'Parado há mais de 30 dias', pendente: 'Pendente de julgamento', prioritario: 'Prioritário',
+    },
+    // tipo: [rótulo, avisa no aparelho por padrão]
+    tipos: {
+      atribuicao: ['Atribuição de responsável', true],
+      novo: ['Processo novo no acervo', true],
+      parado: ['Parado há mais de 30 dias', true],
+      prazo: ['Perto de 30 dias parado', true],
+      prioritario: ['Marcado como prioritário', true],
+      saiu: ['Saiu do acervo', false],
+      julgamento: ['Mudança na pendência de julgamento', false],
+      tarefa: ['Mudança de tarefa', false],
+    },
+    guardarDias: 30, // avisos mais antigos são apagados
+  },
 
   // Ordenação inicial da lista de registros.
   ordemPadrao: { coluna: 'Dias parado', direcao: 'desc' },

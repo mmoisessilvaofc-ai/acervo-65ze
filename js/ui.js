@@ -20,6 +20,7 @@ export const estado = {
   tela: 'inicio',
   busca: '',
   filtros: new Map(),
+  filtroDias: null, // { coluna, min, max, rotulo }: faixa numérica usada pelos avisos
   apenasMudancas: false,
   ordem: { ...CONFIG.ordemPadrao },
   agrupar: '',
@@ -76,9 +77,14 @@ export function aviso(texto, { acao, duracao = 4500, tom = '' } = {}) {
   return el;
 }
 
+/* ---------- Extensões ---------- */
+
+// Módulos opcionais (ex.: avisos) registram aqui suas telas e seus blocos de configuração.
+export const extensoes = { telas: {}, configuracoes: [], aoNavegar: [] };
+
 /* ---------- Navegação ---------- */
 
-const TITULOS = { inicio: 'Início', registros: 'Processos', configuracoes: 'Configurações' };
+const TITULOS = { inicio: 'Início', registros: 'Processos', avisos: 'Avisos', configuracoes: 'Configurações' };
 
 export function irPara(tela, { foco = false } = {}) {
   if (!TITULOS[tela]) tela = 'inicio';
@@ -90,6 +96,7 @@ export function irPara(tela, { foco = false } = {}) {
   $('#titulo-tela').textContent = TITULOS[tela];
   document.title = `${TITULOS[tela]} · ${CONFIG.app.nome}`;
   if (location.hash !== '#' + tela) history.replaceState(null, '', '#' + tela);
+  for (const f of extensoes.aoNavegar) f(tela);
   renderTela();
   if (foco) $('#conteudo').focus({ preventScroll: true });
   window.scrollTo({ top: 0 });
@@ -98,6 +105,7 @@ export function irPara(tela, { foco = false } = {}) {
 export function renderTela() {
   if (estado.tela === 'inicio') renderInicio();
   else if (estado.tela === 'registros') renderRegistros();
+  else if (extensoes.telas[estado.tela]) extensoes.telas[estado.tela]();
   else renderConfiguracoes();
 }
 
@@ -256,6 +264,8 @@ function filtrar() {
   return estado.registros.filter((r) => {
     if (estado.apenasMudancas && !estado.marcas.has(r.chave)) return false;
     for (const t of termos) if (!r.busca.includes(t)) return false;
+    const fd = estado.filtroDias;
+    if (fd) { const n = r.v[fd.coluna]; if (typeof n !== 'number' || n < fd.min || n > fd.max) return false; }
     for (const [col, vals] of estado.filtros) {
       if (!vals.size) continue;
       const d = def(col);
@@ -461,7 +471,8 @@ export function renderLista() {
       chips.push(`<button type="button" class="chip ativo removivel" data-remover-coluna="${esc(col)}" data-remover-valor="${esc(v)}" aria-label="${esc(`Remover filtro ${d?.rotulo || col}: ${v}`)}"><span>${esc(d?.rotulo || col)}: ${esc(v)}</span>${icone('i-fechar')}</button>`);
     }
   }
-  const nFiltros = [...estado.filtros.values()].reduce((a, s) => a + s.size, 0) + (estado.apenasMudancas ? 1 : 0);
+  if (estado.filtroDias) chips.push(`<button type="button" class="chip ativo removivel" data-acao="remover-filtro-dias" aria-label="${esc(`Remover filtro ${estado.filtroDias.rotulo}`)}"><span>${esc(estado.filtroDias.rotulo)}</span>${icone('i-fechar')}</button>`);
+  const nFiltros = [...estado.filtros.values()].reduce((a, s) => a + s.size, 0) + (estado.apenasMudancas ? 1 : 0) + (estado.filtroDias ? 1 : 0);
   if (nFiltros || estado.busca) chips.push(`<button type="button" class="botao-link" data-acao="limpar-filtros">Limpar filtros</button>`);
   $('#chips').innerHTML = chips.join('');
   const cont = $('#contador-filtros');
@@ -642,6 +653,7 @@ function renderConfiguracoes() {
       <p class="cfg-info">O app também atualiza ao abrir, ao voltar para a janela e ao puxar a tela para baixo no celular. A publicação do Google pode levar alguns minutos para refletir uma edição na planilha.</p>
       <button type="button" class="botao" data-acao="atualizar">${icone('i-atualizar')}<span>Atualizar agora</span></button>
     </section>
+    ${extensoes.configuracoes.map((f) => f()).join('')}
     <section class="cartao cfg-colunas" aria-labelledby="cfg-colunas"><h2 id="cfg-colunas">Colunas visíveis</h2>
       ${estado.esquema.length ? listaColunasHTML() + `<button type="button" class="botao botao-secundario" data-acao="colunas-padrao">Restaurar padrão</button>` : '<p>As colunas aparecem após a primeira leitura da planilha.</p>'}
     </section>

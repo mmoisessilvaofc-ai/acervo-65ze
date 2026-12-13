@@ -1,5 +1,5 @@
 // Service worker: casca do app em cache-first, dados da planilha em network-first.
-const VERSAO = 'acervo-65ze-v1.1.0';
+const VERSAO = 'acervo-65ze-v1.2.0';
 const CASCA = `casca-${VERSAO}`;
 const DADOS = 'acervo-65ze-dados';
 const ARQUIVOS = [
@@ -8,8 +8,10 @@ const ARQUIVOS = [
   'manifest.webmanifest',
   'css/app.css',
   'js/app.js',
+  'js/avisos.js',
   'js/config.js',
   'js/dados.js',
+  'js/eventos.js',
   'js/formato.js',
   'js/graficos.js',
   'js/ui.js',
@@ -39,6 +41,21 @@ self.addEventListener('activate', (e) => {
 self.addEventListener('message', (e) => {
   if (e.data?.tipo === 'pular-espera') self.skipWaiting();
   if (e.data?.tipo === 'versao?') e.source?.postMessage({ tipo: 'versao', versao: VERSAO });
+});
+
+// Toque numa notificação: traz o app para a frente na tela de avisos.
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close();
+  e.waitUntil((async () => {
+    const janelas = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    const app = janelas.find((c) => new URL(c.url).origin === self.location.origin);
+    if (app) {
+      await app.focus();
+      app.postMessage({ tipo: 'abrir', tela: 'avisos' });
+      return;
+    }
+    await self.clients.openWindow('./#avisos');
+  })());
 });
 
 const ehDados = (url) => url.hostname === 'docs.google.com' || url.hostname.endsWith('.googleusercontent.com');
