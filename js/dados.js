@@ -34,8 +34,7 @@ export const normalizar = (s) =>
 
 /* ---------- Fonte ---------- */
 
-export function urlsDaFonte() {
-  const f = CONFIG.fonte;
+export function urlsDaFonte(f = CONFIG.fonte) {
   const urls = [];
   if (f.urlCsv) urls.push(f.urlCsv);
   if (f.planilhaId) {
@@ -76,14 +75,15 @@ async function buscarUma(url) {
 }
 
 // Busca o CSV tentando cada endereço; devolve { cabecalho, linhas, url }.
-export async function buscarPlanilha() {
-  const urls = urlsDaFonte();
+// `fonte` e `chave` permitem ler outra aba (por exemplo, Arquivamentos).
+export async function buscarPlanilha(fonte = CONFIG.fonte, chave = CONFIG.chave) {
+  const urls = urlsDaFonte(fonte);
   if (!urls.length) throw new ErroLeitura('Informe o link da planilha em js/config.js.', 'config');
   let ultimo;
   for (const url of urls) {
     try {
       const texto = await buscarUma(url);
-      return { ...extrairTabela(parseCSV(texto)), url };
+      return { ...extrairTabela(parseCSV(texto), chave, fonte.linhaCabecalho ?? 'auto'), url };
     } catch (e) {
       ultimo = e;
       if (e.tipo === 'rede' && !navigator.onLine) break;
@@ -94,14 +94,13 @@ export async function buscarPlanilha() {
 
 /* ---------- Tabela ---------- */
 
-export function extrairTabela(matriz) {
+export function extrairTabela(matriz, chave = CONFIG.chave, lc = CONFIG.fonte.linhaCabecalho) {
   let idx = 0;
-  const lc = CONFIG.fonte.linhaCabecalho;
   if (typeof lc === 'number') idx = lc - 1;
   else {
-    const alvo = normalizar(CONFIG.chave);
+    const alvo = normalizar(chave);
     const achado = matriz.slice(0, 20).findIndex((l) => l.some((c) => normalizar(c) === alvo));
-    if (achado < 0) throw new ErroLeitura(`Não encontrei a coluna "${CONFIG.chave}" no cabeçalho da planilha.`, 'formato');
+    if (achado < 0) throw new ErroLeitura(`Não encontrei a coluna "${chave}" no cabeçalho da planilha.`, 'formato');
     idx = achado;
   }
   const bruto = matriz[idx] || [];
@@ -126,7 +125,7 @@ export function extrairTabela(matriz) {
 
   const excluidas = new Set(CONFIG.colunasExcluidas.map(normalizar));
   const manter = cabecalho.map((h, j) => (excluidas.has(normalizar(h)) ? -1 : j)).filter((j) => j >= 0);
-  const iChave = cabecalho.findIndex((h) => normalizar(h) === normalizar(CONFIG.chave));
+  const iChave = cabecalho.findIndex((h) => normalizar(h) === normalizar(chave));
 
   const linhas = [];
   for (const l of matriz.slice(idx + 1)) {
@@ -222,17 +221,17 @@ function inferirTipo(valores) {
 // Monta o esquema: colunas do cabeçalho + definições do config.
 // Acha a definição do config para um cabeçalho. Aceita o nome exato ou um cabeçalho
 // que comece pelo nome configurado (ex.: "Responsável pela minuta* Exceto parecer...").
-function definicaoDe(cabecalho, usadas) {
+function definicaoDe(cabecalho, usadas, colunasDef = CONFIG.colunas) {
   const h = normalizar(cabecalho);
-  const lista = CONFIG.colunas.map((c, i) => ({ ...c, ordem: i })).filter((c) => !usadas.has(c.coluna));
+  const lista = colunasDef.map((c, i) => ({ ...c, ordem: i })).filter((c) => !usadas.has(c.coluna));
   return lista.find((c) => normalizar(c.coluna) === h)
     || lista.find((c) => { const n = normalizar(c.coluna); return h.startsWith(n) && !/[a-z0-9]/.test(h.charAt(n.length)); });
 }
 
-export function montarEsquema(cabecalho, linhas) {
+export function montarEsquema(cabecalho, linhas, colunasDef = CONFIG.colunas) {
   const usadas = new Set();
   const esquema = cabecalho.map((h, j) => {
-    const conhecido = definicaoDe(h, usadas);
+    const conhecido = definicaoDe(h, usadas, colunasDef);
     if (conhecido) {
       usadas.add(conhecido.coluna);
       // `coluna` fica com o nome do config; `cabecalho` guarda o texto real da planilha.
@@ -244,7 +243,9 @@ export function montarEsquema(cabecalho, linhas) {
     };
   });
   // Campo calculado que reúne várias colunas (ex.: todos os responsáveis do processo).
-  for (const [i, a] of (CONFIG.camposReunidos || []).entries()) {
+  // Só vale para a aba Processos; outras abas usam as próprias colunas.
+  const reunidos = colunasDef === CONFIG.colunas ? (CONFIG.camposReunidos || []) : [];
+  for (const [i, a] of reunidos.entries()) {
     const origem = a.origem.filter((n) => esquema.some((d) => d.coluna === n));
     if (!origem.length) continue;
     esquema.push({
@@ -256,8 +257,8 @@ export function montarEsquema(cabecalho, linhas) {
 }
 
 // Converte linhas em registros. Valores não convertidos ficam como texto e vão para a lista de avisos.
-export function montarRegistros(esquema, linhas) {
-  const iChave = esquema.findIndex((c) => normalizar(c.coluna) === normalizar(CONFIG.chave));
+export function montarRegistros(esquema, linhas, chaveCol = CONFIG.chave) {
+  const iChave = esquema.findIndex((c) => normalizar(c.coluna) === normalizar(chaveCol));
   const naoConvertidos = [];
   const registros = linhas.map((l, n) => {
     const v = {};

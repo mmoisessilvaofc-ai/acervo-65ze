@@ -5,7 +5,7 @@ import {
 } from './dados.js';
 import {
   estado, pref, salvarPref, aplicarTema, aviso, irPara, renderTela, renderSinc, renderLista, renderGraficos,
-  abrirDetalhe, abrirFiltros, abrirColunas, fecharFolha, prenderFoco, instalacao, versaoSW,
+  abrirDetalhe, abrirFiltros, abrirColunas, fecharFolha, prenderFoco, instalacao, versaoSW, abrirArquivados,
 } from './ui.js';
 import { carregarAvisos, processarLeitura, notificacoesAtivas } from './avisos.js';
 
@@ -13,6 +13,7 @@ let base = null; // dados vistos na abertura anterior (comparação de novos e a
 let emAndamento = null;
 let relogio = null;
 let ultimoDados = null; // última versão aplicada, para saber se a leitura trouxe mudança
+let ultimosArquivos = null; // idem, para a aba Arquivamentos
 
 /* ---------- Dados ---------- */
 
@@ -37,6 +38,41 @@ function aplicarDados(dados) {
   if (estado.aberto && !registros.some((r) => r.chave === estado.aberto)) fecharFolha();
 }
 
+/* ---------- Arquivamentos ---------- */
+
+const CA = CONFIG.arquivamentos;
+// Sem link próprio, usa o link publicado da aba Processos trocando o gid pelo da aba Arquivamentos.
+const linkPublicado = () => CA.urlCsv
+  || (CONFIG.fonte.urlCsv ? CONFIG.fonte.urlCsv.replace(/([?&]gid=)\d+/, `$1${CA.gid}`) : '');
+const fonteArquivos = () => ({
+  urlCsv: linkPublicado(), planilhaId: CONFIG.fonte.planilhaId, gid: CA.gid, linhaCabecalho: 'auto',
+});
+
+function aplicarArquivos(dados, erro = null) {
+  if (!dados) { estado.arquivos = estado.arquivos ? { ...estado.arquivos, erro } : (erro ? { registros: [], erro } : null); return; }
+  const esquema = montarEsquema(dados.cabecalho, dados.linhas, CA.colunas);
+  const { registros } = montarRegistros(esquema, dados.linhas, CA.chave);
+  estado.arquivos = { esquema, porNome: new Map(esquema.map((d) => [d.coluna, d])), registros, buscadoEm: dados.buscadoEm, erro };
+}
+
+// Lê a aba Arquivamentos. Nunca lança erro: uma falha mantém a última leitura guardada.
+async function atualizarArquivos() {
+  if (!CA?.ativo) return false;
+  try {
+    const r = await buscarPlanilha(fonteArquivos(), CA.chave);
+    const dados = { cabecalho: r.cabecalho, linhas: r.linhas, buscadoEm: Date.now() };
+    const mudou = JSON.stringify([dados.cabecalho, dados.linhas]) !== JSON.stringify([ultimosArquivos?.cabecalho, ultimosArquivos?.linhas]);
+    ultimosArquivos = dados;
+    await gravar('arquivos', dados);
+    aplicarArquivos(dados);
+    return mudou;
+  } catch (e) {
+    const antes = estado.arquivos?.erro;
+    aplicarArquivos(null, e.message);
+    return antes !== e.message;
+  }
+}
+
 async function atualizar({ manual = false } = {}) {
   if (emAndamento) return emAndamento;
   const antes = estado.situacao;
@@ -55,7 +91,8 @@ async function atualizar({ manual = false } = {}) {
       estado.erro = null;
       estado.situacao = 'ok';
       aplicarDados(dados);
-      if (mudou || manual || antes === 'carregando' || antes === 'sincronizando') renderTela();
+      const mudouArq = await atualizarArquivos();
+      if (mudou || mudouArq || manual || antes === 'carregando' || antes === 'sincronizando') renderTela();
       if (manual) aviso(mudou ? 'Dados atualizados.' : 'Dados atualizados. Nenhuma mudança na planilha.');
       if (estado.aberto && mudou) abrirDetalhe(estado.aberto);
       if (mudou && anterior) await processarLeitura(anterior, dados).catch(() => {});
@@ -89,6 +126,8 @@ async function iniciar() {
     renderTela();
     await gravar('ultimaVista', cache);
   }
+  const arqCache = await ler('arquivos');
+  if (arqCache?.linhas) { ultimosArquivos = arqCache; aplicarArquivos(arqCache); if (estado.registros.length) renderTela(); }
   renderSinc();
   await atualizar();
   agendar();
@@ -154,6 +193,9 @@ function configurarEventos() {
       return;
     }
 
+    const arq = alvo.closest('[data-arquivo-resp]');
+    if (arq) { abrirArquivados(arq.dataset.arquivoResp); return; }
+
     const abrir = alvo.closest('[data-abrir]');
     if (abrir) { abrirDetalhe(abrir.dataset.abrir); return; }
 
@@ -215,6 +257,7 @@ function configurarEventos() {
 
   document.addEventListener('change', (e) => {
     const t = e.target;
+    if (t.name === 'periodo-arquivo') { pref.periodoArquivo = t.value; salvarPref(); renderGraficos(); document.querySelector(`input[name="periodo-arquivo"][value="${CSS.escape(t.value)}"]`)?.focus(); }
     if (t.name === 'tema') { pref.tema = t.value; salvarPref(); aplicarTema(); renderGraficos(); }
     if (t.id === 'cfg-intervalo') { pref.intervaloMin = Number(t.value); salvarPref(); agendar(); aviso(`Atualização automática a cada ${pref.intervaloMin} min.`); }
     if (t.dataset.colunaVisivel) {

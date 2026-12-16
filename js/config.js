@@ -5,7 +5,7 @@ export const CONFIG = {
   app: {
     nome: 'Acervo 65ª ZE',
     descricao: 'Gestão do acervo da 65ª Zona Eleitoral de Imperatriz/MA',
-    versao: '1.3.0',
+    versao: '1.4.0',
   },
 
   fonte: {
@@ -22,6 +22,36 @@ export const CONFIG = {
     linhaCabecalho: 'auto',
     // Tempo máximo de espera de cada leitura, em segundos.
     tempoLimiteSeg: 20,
+  },
+
+  // Quadro "Arquivamentos por responsável na zona" (tela Início).
+  // Lê a aba "Arquivamentos" da mesma planilha: cada processo que vai para a
+  // tarefa Manter Processo Arquivado entra ali com os responsáveis que tinha.
+  arquivamentos: {
+    ativo: true,
+    // Link CSV publicado da aba Arquivamentos. Se ficar vazio, o app monta o
+    // link com o planilhaId da fonte principal e o gid abaixo.
+    urlCsv: '',
+    gid: '4', // aba "Arquivamentos"
+    chave: 'Processo',
+    colunaResponsavel: 'Responsável pelo acompanhamento na zona',
+    colunaData: 'Data de arquivamento',
+    colunaTempo: 'Tempo até arquivar (dias)',
+    vazio: 'Sem responsável',
+    titulo: 'Arquivamentos por responsável na zona',
+    subtitulo: 'Processos levados à tarefa Manter Processo Arquivado, pelo responsável pelo acompanhamento na zona. Registro iniciado em 05/12/2026.',
+    colunas: [
+      { coluna: 'Processo', rotulo: 'Processo', tipo: 'processo' },
+      { coluna: 'Classe', rotulo: 'Classe', tipo: 'categoria' },
+      { coluna: 'Data de autuação', rotulo: 'Autuação', tipo: 'data' },
+      { coluna: 'Data de arquivamento', rotulo: 'Arquivado em', tipo: 'data' },
+      { coluna: 'Tempo até arquivar (dias)', rotulo: 'Dias até arquivar', tipo: 'inteiro' },
+      { coluna: 'Responsável pelo processamento', rotulo: 'Processamento', tipo: 'categoria', vazio: 'Sem responsável' },
+      { coluna: 'Responsável pela minuta', rotulo: 'Minuta', tipo: 'categoria', vazio: 'Sem responsável' },
+      { coluna: 'Responsável pelo acompanhamento na zona', rotulo: 'Acompanhamento', tipo: 'categoria', vazio: 'Sem responsável' },
+      { coluna: 'Tarefa anterior', rotulo: 'Tarefa anterior', tipo: 'categoria' },
+      { coluna: 'Observações', rotulo: 'Observações', tipo: 'texto' },
+    ],
   },
 
   // Coluna que identifica cada registro (usada para marcar novos e alterados).

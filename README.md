@@ -42,6 +42,12 @@ Uma aba publicada na web pode ser lida por qualquer pessoa que tenha o link, sem
 
 Depois, publique a aba Exportação e use o link dela no app. Para impedir que uma coluna entre no app mesmo que esteja na aba publicada, escreva o nome dela em `colunasExcluidas` no `js/config.js`. Essas colunas são descartadas antes de qualquer gravação local. Note que isso não esconde a coluna de quem abrir o link do CSV diretamente; só a aba de exportação resolve esse ponto.
 
+### Aba Arquivamentos (quadro de arquivamentos por responsável)
+
+Desde a versão 1.1.0 a tela Início traz o quadro "Arquivamentos por responsável na zona". Ele lê a aba **Arquivamentos** da mesma planilha (gid 4), onde cada processo que vai para a tarefa Manter Processo Arquivado entra com os responsáveis que tinha. O quadro agrupa pela coluna "Responsável pelo acompanhamento na zona", mostra a quantidade e o tempo médio até arquivar de cada um, tem os períodos Tudo, Este mês e Últimos 30 dias, e abre a lista dos processos ao tocar no nome.
+
+Essa aba também precisa estar publicada na web. Se, na publicação, foi escolhida só a aba Processos, publique também a aba Arquivamentos (ou o documento inteiro). Sem isso, o quadro avisa que não conseguiu ler a aba; o restante do app continua funcionando. Para usar um link próprio dessa aba, cole-o em `arquivamentos.urlCsv` no `js/config.js`. A aba traz nomes de servidores, como a aba Processos.
+
 ## 2. Colar o link no app
 
 Abra `js/config.js` e cole o link no campo `urlCsv`:
@@ -138,6 +144,7 @@ Tudo fica em `js/config.js`:
 - `painel.indicadores`: os números do topo da tela Início (`contagem`, `soma` ou `media`, com condição opcional `onde`).
 - `painel.graficos`: os gráficos (`regua`, `barras`, `linha`, `rosca`) e a coluna de cada um.
 - `card`: o que aparece em cada cartão no celular.
+- `arquivamentos`: aba, coluna do responsável, textos e colunas do quadro de arquivamentos.
 - `notificacoes`: limite de dias parado (30), antecedência do aviso (5 dias), colunas usadas na detecção e tipos de aviso com o padrão de cada um. Se mudar o limite aqui, mude também `AV_CONFIG` no início de `apps-script/Notificacoes.gs`.
 
 Cada pessoa também pode escolher as colunas visíveis em Configurações; a escolha fica salva no aparelho.
