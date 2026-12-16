@@ -5,10 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self' https://docs.google.com https://*.googleusercontent.com https://script.google.com; manifest-src 'self'; worker-src 'self'; base-uri 'self'; form-action 'none'; object-src 'none'">
   <meta name="referrer" content="no-referrer">
-  <title>Acervo 65ª ZE</title>
+  <title>Acervo 65ª ZE · Imperatriz</title>
   <meta name="description" content="Gestão do acervo da 65ª Zona Eleitoral de Imperatriz/MA">
-  <meta name="theme-color" content="#16294A" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#0E1622" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#0B2E6F" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#06183F" media="(prefers-color-scheme: dark)">
   <meta name="color-scheme" content="light dark">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icons/favicon.svg" type="image/svg+xml">
@@ -48,8 +48,9 @@
       <div class="marca">
         <img class="marca-icone" src="icons/favicon.svg" alt="" width="36" height="36">
         <div class="marca-texto">
-          <strong>Acervo 65ª ZE</strong>
-          <span>Imperatriz/MA</span>
+          <strong>65ª Zona Eleitoral</strong>
+          <span>em Imperatriz</span>
+          <small>Gestão do acervo</small>
         </div>
       </div>
       <nav>
@@ -69,12 +70,17 @@
     <div class="principal">
       <header class="topo">
         <div class="topo-titulo">
-          <img class="marca-icone topo-icone" src="icons/favicon.svg" alt="" width="28" height="28">
-          <h1 id="titulo-tela">Início</h1>
-        </div>
-        <div class="sinc" id="sinc" role="status" aria-live="polite">
-          <span class="sinc-ponto" aria-hidden="true"></span>
-          <span class="sinc-texto" id="sinc-texto">Carregando</span>
+          <img class="marca-icone topo-icone" src="icons/favicon.svg" alt="" width="36" height="36">
+          <div class="topo-textos">
+            <p class="topo-zona">65ª Zona Eleitoral <span>em Imperatriz</span></p>
+            <div class="topo-sub">
+              <h1 id="titulo-tela">Início</h1>
+              <div class="sinc" id="sinc" role="status" aria-live="polite">
+                <span class="sinc-ponto" aria-hidden="true"></span>
+                <span class="sinc-texto" id="sinc-texto">Carregando</span>
+              </div>
+            </div>
+          </div>
         </div>
         <button type="button" class="botao-icone" id="botao-atualizar" aria-label="Atualizar dados agora"><svg class="ic" aria-hidden="true"><use href="#i-atualizar"/></svg></button>
       </header>

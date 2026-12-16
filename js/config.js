@@ -5,7 +5,9 @@ export const CONFIG = {
   app: {
     nome: 'Acervo 65ª ZE',
     descricao: 'Gestão do acervo da 65ª Zona Eleitoral de Imperatriz/MA',
-    versao: '1.4.0',
+    versao: '1.5.0',
+    // Texto da faixa de destaque da tela Início.
+    zona: { nome: '65ª Zona Eleitoral', cidade: 'em Imperatriz', sobre: 'Justiça Eleitoral · Maranhão' },
   },
 
   fonte: {
@@ -150,11 +152,11 @@ export const CONFIG = {
 
   painel: {
     indicadores: [
-      { rotulo: 'Processos', calculo: 'contagem' },
-      { rotulo: 'Parados há mais de 30 dias', calculo: 'contagem', onde: { coluna: 'Alerta', valor: 'Parado há mais de 30 dias' }, tom: 'alerta', piorQuandoSobe: true },
-      { rotulo: 'Pendentes de julgamento', calculo: 'contagem', onde: { coluna: 'Pendente de julgamento', valor: 'Sim' }, piorQuandoSobe: true },
-      { rotulo: 'Julgados (com sentença)', calculo: 'contagem', onde: { coluna: 'Pendente de julgamento', valor: 'Não' } },
-      { rotulo: 'Prioritários', calculo: 'contagem', onde: { coluna: 'Prioritário', valor: 'Sim' } },
+      { rotulo: 'Processos', calculo: 'contagem', cor: 'azul' },
+      { rotulo: 'Parados há mais de 30 dias', calculo: 'contagem', onde: { coluna: 'Alerta', valor: 'Parado há mais de 30 dias' }, tom: 'alerta', cor: 'vermelho', piorQuandoSobe: true },
+      { rotulo: 'Pendentes de julgamento', calculo: 'contagem', onde: { coluna: 'Pendente de julgamento', valor: 'Sim' }, cor: 'ouro', piorQuandoSobe: true },
+      { rotulo: 'Julgados (com sentença)', calculo: 'contagem', onde: { coluna: 'Pendente de julgamento', valor: 'Não' }, cor: 'verde' },
+      { rotulo: 'Prioritários', calculo: 'contagem', onde: { coluna: 'Prioritário', valor: 'Sim' }, cor: 'marinho' },
       { rotulo: 'Média de dias parado', calculo: 'media', coluna: 'Dias parado', unidade: 'dias', piorQuandoSobe: true },
       { rotulo: 'Tempo médio de tramitação', calculo: 'media', coluna: 'Tempo de tramitação (dias)', unidade: 'dias', piorQuandoSobe: true },
     ],

@@ -141,7 +141,8 @@ Tudo fica em `js/config.js`:
 - `camposReunidos`: campos que o app monta juntando colunas. "Servidor ou setor" reúne os três responsáveis do processo (processamento, minuta e acompanhamento). Um processo conta uma vez para cada servidor ou setor indicado, como na tabela "Arquivamento por servidor" da aba Resumo. O gráfico "Carteira por servidor e setor" usa esse campo e mostra só quem tem processo atribuído.
 - Coluna nova criada na planilha aparece sozinha no seletor de colunas, oculta por padrão, com o tipo deduzido dos valores. Não é preciso mudar o código.
 - `filtrosRapidos`: os atalhos mostrados acima da lista.
-- `painel.indicadores`: os números do topo da tela Início (`contagem`, `soma` ou `media`, com condição opcional `onde`).
+- `painel.indicadores`: os números do topo da tela Início (`contagem`, `soma` ou `media`, com condição opcional `onde`). A chave opcional `cor` pinta o cartão em cor cheia: `azul`, `vermelho`, `verde`, `laranja`, `ouro` ou `marinho`.
+- `app.zona`: o texto da faixa de destaque da tela Início (nome da zona, cidade e a linha de cima).
 - `painel.graficos`: os gráficos (`regua`, `barras`, `linha`, `rosca`) e a coluna de cada um.
 - `card`: o que aparece em cada cartão no celular.
 - `arquivamentos`: aba, coluna do responsável, textos e colunas do quadro de arquivamentos.

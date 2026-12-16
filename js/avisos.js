@@ -288,8 +288,10 @@ function itemEvento(e) {
   </button></li>`;
 }
 
+const COR_RESUMO = { parados: 'vermelho', perto: 'laranja', pendentes: 'ouro', prioritarios: 'marinho' };
 function cartaoResumo(qual, rotulo, n, tom, dica) {
-  return `<button type="button" class="kpi ${tom ? 'kpi-' + tom : ''}" data-aviso-lista="${qual}" ${n ? '' : 'disabled'}>
+  const cor = COR_RESUMO[qual] ? ` kpi-cor kpi-cor-${COR_RESUMO[qual]}` : '';
+  return `<button type="button" class="kpi ${tom ? 'kpi-' + tom : ''}${cor}" data-aviso-lista="${qual}" ${n ? '' : 'disabled'}>
     <span class="kpi-rotulo">${esc(rotulo)}</span><span class="kpi-valor">${fmtInt(n)}</span><span class="kpi-dica">${esc(dica)}</span>
   </button>`;
 }

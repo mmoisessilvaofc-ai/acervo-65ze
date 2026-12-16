@@ -45,7 +45,7 @@ export function aplicarTema() {
   const raiz = document.documentElement;
   raiz.dataset.tema = pref.tema;
   const escuro = pref.tema === 'escuro' || (pref.tema === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
-  document.querySelectorAll('meta[name="theme-color"]').forEach((m) => m.setAttribute('content', escuro ? '#0E1622' : '#16294A'));
+  document.querySelectorAll('meta[name="theme-color"]').forEach((m) => m.setAttribute('content', escuro ? '#06183F' : '#0B2E6F'));
 }
 
 const visivel = (def) => (def.coluna in pref.colunas ? pref.colunas[def.coluna] : !!def.visivel);
@@ -226,12 +226,13 @@ function renderInicio() {
     }
     const valor = v === null ? 'sem dados' : fmtInt(v);
     const un = i.unidade ? `<span class="kpi-un">${esc(i.unidade)}</span>` : '';
+    const classes = [i.tom ? 'kpi-' + i.tom : '', i.cor ? 'kpi-cor kpi-cor-' + i.cor : ''].join(' ').trim();
     const conteudo = `<span class="kpi-rotulo">${esc(i.rotulo)}</span><span class="kpi-valor">${valor}${un}</span>${variacao}`;
     if (i.onde || i.calculo === 'contagem') {
       const attrs = i.onde ? `data-filtrar-coluna="${esc(i.onde.coluna)}" data-filtrar-valor="${esc(i.onde.valor)}"` : 'data-ir="registros"';
-      return `<button type="button" class="kpi ${i.tom ? 'kpi-' + i.tom : ''}" ${attrs}>${conteudo}<span class="sr">, ver na lista</span></button>`;
+      return `<button type="button" class="kpi ${classes}" ${attrs}>${conteudo}<span class="sr">, ver na lista</span></button>`;
     }
-    return `<div class="kpi">${conteudo}</div>`;
+    return `<div class="kpi ${classes}">${conteudo}</div>`;
   }).join('');
 
   const novos = [...estado.marcas.values()].filter((m) => m.tipo === 'novo').length;
@@ -240,7 +241,15 @@ function renderInicio() {
     ? `<div class="mudancas"><span class="selo selo-novo">Novidades</span><p>${novos ? `${fmtInt(novos)} ${novos === 1 ? 'processo novo' : 'processos novos'}` : ''}${novos && alterados ? ' e ' : ''}${alterados ? `${fmtInt(alterados)} ${alterados === 1 ? 'alterado' : 'alterados'}` : ''} desde a última abertura.</p><button type="button" class="botao botao-secundario" data-acao="ver-mudancas">Ver na lista</button></div>`
     : '';
 
-  el.innerHTML = `<div class="grade-kpi">${ind}</div>${mudancas}<div class="area-graficos" id="area-graficos"></div>`;
+  const total = estado.registros.length;
+  const zona = CONFIG.app.zona;
+  const destaque = zona ? `<section class="destaque-zona" aria-label="${esc(zona.nome + ' ' + zona.cidade)}">
+    <p class="dz-sobre">${esc(zona.sobre)}</p>
+    <p class="dz-zona">${esc(zona.nome)} <span>${esc(zona.cidade)}</span></p>
+    <p class="dz-texto">Acervo processual: <strong>${fmtInt(total)}</strong> ${total === 1 ? 'processo' : 'processos'} na planilha.</p>
+  </section>` : '';
+
+  el.innerHTML = `${destaque}<div class="grade-kpi">${ind}</div>${mudancas}<div class="area-graficos" id="area-graficos"></div>`;
   renderGraficos();
 }
 

@@ -1,4 +1,5 @@
-// Gera os ícones do app a partir de um monograma próprio ("ZE" sobre a régua de prazo).
+// Gera os ícones do app a partir de um monograma próprio ("ZE" sobre a régua de prazo),
+// em azul eleitoral com a régua em amarelo-ouro.
 // Uso: node tools/gerar-icones.mjs   (requer Playwright com Chromium)
 import { writeFileSync, mkdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -10,7 +11,8 @@ const { chromium } = require('playwright');
 const pasta = join(dirname(fileURLToPath(import.meta.url)), '..', 'icons');
 mkdirSync(pasta, { recursive: true });
 
-const TINTA = '#16294A', CLARO = '#FFFFFF', AMBAR = '#E6A54D';
+const TINTA = 'url(#fundo)', CLARO = '#FFFFFF', AMBAR = '#FFC20E';
+const DEFS = '<defs><linearGradient id="fundo" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0A2862"/><stop offset="0.6" stop-color="#0F45AE"/><stop offset="1" stop-color="#1767E8"/></linearGradient></defs>';
 
 function desenho() {
   let marcas = '';
@@ -25,8 +27,8 @@ function desenho() {
     `<line x1="62" y1="74" x2="78" y2="74" stroke="${AMBAR}" stroke-width="2.4" stroke-linecap="round"/>` + marcas;
 }
 
-const svgArredondado = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" rx="22" fill="${TINTA}"/>${desenho()}</svg>`;
-const svgCheio = (escala) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" fill="${TINTA}"/><g transform="translate(${50 - 50 * escala} ${50 - 50 * escala}) scale(${escala})">${desenho()}</g></svg>`;
+const svgArredondado = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">${DEFS}<rect width="100" height="100" rx="22" fill="${TINTA}"/>${desenho()}</svg>`;
+const svgCheio = (escala) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">${DEFS}<rect width="100" height="100" fill="${TINTA}"/><g transform="translate(${50 - 50 * escala} ${50 - 50 * escala}) scale(${escala})">${desenho()}</g></svg>`;
 
 writeFileSync(join(pasta, 'favicon.svg'), svgArredondado);
 

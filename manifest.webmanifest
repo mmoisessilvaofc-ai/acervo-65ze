@@ -1,6 +1,6 @@
 {
-  "name": "Acervo 65ª ZE",
-  "short_name": "Acervo ZE",
+  "name": "Acervo 65ª ZE · Imperatriz",
+  "short_name": "65ª ZE",
   "description": "Gestão do acervo da 65ª Zona Eleitoral de Imperatriz/MA",
   "id": "./",
   "start_url": "./#inicio",
@@ -9,8 +9,8 @@
   "orientation": "any",
   "lang": "pt-BR",
   "dir": "ltr",
-  "theme_color": "#16294A",
-  "background_color": "#F3F5F8",
+  "theme_color": "#0B2E6F",
+  "background_color": "#0B2E6F",
   "categories": ["productivity", "government"],
   "icons": [
     { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
