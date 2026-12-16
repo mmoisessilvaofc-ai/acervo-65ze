@@ -75,7 +75,7 @@ async function buscarUma(url) {
 }
 
 // Busca o CSV tentando cada endereço; devolve { cabecalho, linhas, url }.
-// `fonte` e `chave` permitem ler outra aba (por exemplo, Arquivamentos).
+// `fonte` e `chave` permitem ler outra aba.
 export async function buscarPlanilha(fonte = CONFIG.fonte, chave = CONFIG.chave) {
   const urls = urlsDaFonte(fonte);
   if (!urls.length) throw new ErroLeitura('Informe o link da planilha em js/config.js.', 'config');
@@ -84,6 +84,45 @@ export async function buscarPlanilha(fonte = CONFIG.fonte, chave = CONFIG.chave)
     try {
       const texto = await buscarUma(url);
       return { ...extrairTabela(parseCSV(texto), chave, fonte.linhaCabecalho ?? 'auto'), url };
+    } catch (e) {
+      ultimo = e;
+      if (e.tipo === 'rede' && !navigator.onLine) break;
+    }
+  }
+  throw ultimo;
+}
+
+// Lê um quadro da aba Resumo pelo título: a linha do título, depois o
+// cabeçalho e as linhas até a primeira linha vazia. Uma linha só com a
+// primeira célula preenchida, logo depois dos dados, vira a nota do quadro.
+export function extrairQuadro(matriz, titulo) {
+  const alvo = normalizar(titulo);
+  const i = matriz.findIndex((l) => normalizar(l[0]) === alvo);
+  if (i < 0) throw new ErroLeitura(`Não encontrei a tabela "${titulo}" na aba Resumo.`, 'formato');
+  const cab = (matriz[i + 1] || []).map((c) => String(c ?? '').trim());
+  let n = cab.length;
+  while (n && !cab[n - 1]) n--;
+  if (!n) throw new ErroLeitura(`A tabela "${titulo}" está sem cabeçalho.`, 'formato');
+  const linhas = [];
+  let nota = '';
+  for (let j = i + 2; j < matriz.length; j++) {
+    const l = Array.from({ length: n }, (_, k) => String(matriz[j][k] ?? '').trim());
+    if (!l.some(Boolean)) break;
+    if (l[0] && l.slice(1).every((c) => !c)) { nota = l[0]; break; }
+    linhas.push(l);
+  }
+  const linhaData = matriz.slice(0, i).find((l) => l.some((c) => /atualizado em/i.test(String(c))));
+  const atualizadoEm = linhaData ? (linhaData.map(String).find((c) => /\d{2}\/\d{2}\/\d{4}/.test(c)) || '') : '';
+  return { cabecalho: cab.slice(0, n), linhas, nota, atualizadoEm };
+}
+
+export async function buscarQuadro(fonte, titulo) {
+  const urls = urlsDaFonte(fonte);
+  if (!urls.length) throw new ErroLeitura('Informe o link da planilha em js/config.js.', 'config');
+  let ultimo;
+  for (const url of urls) {
+    try {
+      return extrairQuadro(parseCSV(await buscarUma(url)), titulo);
     } catch (e) {
       ultimo = e;
       if (e.tipo === 'rede' && !navigator.onLine) break;

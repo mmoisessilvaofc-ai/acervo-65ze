@@ -42,11 +42,11 @@ Uma aba publicada na web pode ser lida por qualquer pessoa que tenha o link, sem
 
 Depois, publique a aba Exportação e use o link dela no app. Para impedir que uma coluna entre no app mesmo que esteja na aba publicada, escreva o nome dela em `colunasExcluidas` no `js/config.js`. Essas colunas são descartadas antes de qualquer gravação local. Note que isso não esconde a coluna de quem abrir o link do CSV diretamente; só a aba de exportação resolve esse ponto.
 
-### Aba Arquivamentos (quadro de arquivamentos por responsável)
+### Aba Resumo (quadro "Arquivamento por servidor")
 
-Desde a versão 1.1.0 a tela Início traz o quadro "Arquivamentos por responsável na zona". Ele lê a aba **Arquivamentos** da mesma planilha (gid 4), onde cada processo que vai para a tarefa Manter Processo Arquivado entra com os responsáveis que tinha. O quadro agrupa pela coluna "Responsável pelo acompanhamento na zona", mostra a quantidade e o tempo médio até arquivar de cada um, tem os períodos Tudo, Este mês e Últimos 30 dias, e abre a lista dos processos ao tocar no nome.
+A tela Início traz o quadro "Arquivamento por servidor", lido da tabela de mesmo nome na aba **Resumo** da planilha (gid 1). O app copia as colunas da tabela como estão (carteira ativa, arquivados, taxa de arquivamento, tempo médio até arquivar, parados, pendentes e participação) e mostra só os servidores e setores com processo atribuído, isto é, com carteira ativa ou arquivados maior que zero. A linha "Unidade (sem repetição)" aparece como total, e a nota abaixo da tabela é reproduzida no fim do quadro. Os cálculos continuam na planilha; o app não refaz as contas.
 
-Essa aba também precisa estar publicada na web. Se, na publicação, foi escolhida só a aba Processos, publique também a aba Arquivamentos (ou o documento inteiro). Sem isso, o quadro avisa que não conseguiu ler a aba; o restante do app continua funcionando. Para usar um link próprio dessa aba, cole-o em `arquivamentos.urlCsv` no `js/config.js`. A aba traz nomes de servidores, como a aba Processos.
+A aba Resumo precisa estar publicada na web, como a aba Processos. Para usar um link próprio dessa aba, cole-o em `resumoServidores.urlCsv` no `js/config.js`. Se a tabela mudar de nome ou de colunas, ajuste `titulo`, `colunasAtribuicao`, `colunaDestaque` e `colunaTaxa` no mesmo bloco.
 
 ## 2. Colar o link no app
 
@@ -145,7 +145,7 @@ Tudo fica em `js/config.js`:
 - `app.zona`: o texto da faixa de destaque da tela Início (nome da zona, cidade e a linha de cima).
 - `painel.graficos`: os gráficos (`regua`, `barras`, `linha`, `rosca`) e a coluna de cada um.
 - `card`: o que aparece em cada cartão no celular.
-- `arquivamentos`: aba, coluna do responsável, textos e colunas do quadro de arquivamentos.
+- `resumoServidores`: aba, título da tabela e colunas usadas no quadro "Arquivamento por servidor".
 - `notificacoes`: limite de dias parado (30), antecedência do aviso (5 dias), colunas usadas na detecção e tipos de aviso com o padrão de cada um. Se mudar o limite aqui, mude também `AV_CONFIG` no início de `apps-script/Notificacoes.gs`.
 
 Cada pessoa também pode escolher as colunas visíveis em Configurações; a escolha fica salva no aparelho.

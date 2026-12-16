@@ -1,7 +1,7 @@
 // Interface: telas, lista, filtros, detalhe, avisos.
 import { CONFIG } from './config.js';
 import { normalizar, casa, calcularIndicador } from './dados.js';
-import { esc, fmtInt, fmtData, fmtDataHora, fmtRelativo, textoValor, processoHTML, anoNoFuso } from './formato.js';
+import { esc, fmtInt, fmtDataHora, fmtRelativo, textoValor, processoHTML, anoNoFuso } from './formato.js';
 import { regua, miniRegua, barras, linha, rosca } from './graficos.js';
 
 export const estado = {
@@ -27,7 +27,7 @@ export const estado = {
   pagina: 0,
   porPagina: 50,
   aberto: null,
-  arquivos: null, // { esquema, porNome, registros, buscadoEm, erro } da aba Arquivamentos
+  servidores: null, // { cabecalho, linhas, nota, atualizadoEm, buscadoEm, erro } da tabela Arquivamento por servidor
 };
 
 const $ = (s, el = document) => el.querySelector(s);
@@ -37,7 +37,7 @@ const icone = (id) => `<svg class="ic" aria-hidden="true" focusable="false"><use
 /* ---------- Preferências ---------- */
 
 const PREF = 'acervo65ze:pref';
-export const pref = Object.assign({ tema: 'auto', intervaloMin: CONFIG.atualizacao.intervaloMin, colunas: {}, lateralRecolhida: false, periodoArquivo: 'tudo' }, lerPref());
+export const pref = Object.assign({ tema: 'auto', intervaloMin: CONFIG.atualizacao.intervaloMin, colunas: {}, lateralRecolhida: false }, lerPref());
 function lerPref() { try { return JSON.parse(localStorage.getItem(PREF)) || {}; } catch { return {}; } }
 export function salvarPref() { try { localStorage.setItem(PREF, JSON.stringify(pref)); } catch { /* sem armazenamento */ } }
 
@@ -253,113 +253,67 @@ function renderInicio() {
   renderGraficos();
 }
 
-/* ---------- Arquivamentos por responsável ---------- */
+/* ---------- Arquivamento por servidor (tabela da aba Resumo) ---------- */
 
-const PERIODOS = [['tudo', 'Tudo'], ['mes', 'Este mês'], ['30d', 'Últimos 30 dias']];
-const mesNoFuso = (ms) => new Intl.DateTimeFormat('en-CA', { timeZone: CONFIG.fuso, year: 'numeric', month: '2-digit' }).format(new Date(ms));
-
-function arquivosNoPeriodo() {
-  const A = estado.arquivos;
-  if (!A?.registros?.length) return [];
-  const ca = CONFIG.arquivamentos;
-  const p = pref.periodoArquivo;
-  if (p === 'tudo') return A.registros;
-  const agora = Date.now();
-  return A.registros.filter((r) => {
-    const v = r.v[ca.colunaData];
-    if (typeof v !== 'number') return false;
-    if (p === 'mes') return mesNoFuso(v) === mesNoFuso(agora);
-    return v >= agora - 30 * 86400000;
-  });
-}
-
-const respDe = (r) => {
-  const ca = CONFIG.arquivamentos;
-  return (r.t[ca.colunaResponsavel] || '').trim() || ca.vazio;
+const numero = (v) => {
+  const t = String(v ?? '').trim().replace(/\./g, '').replace(',', '.');
+  return /^-?\d+(\.\d+)?$/.test(t) ? Number(t) : null;
+};
+const porcento = (v) => {
+  const m = String(v ?? '').trim().match(/^(\d+(?:[.,]\d+)?)\s*%$/);
+  return m ? Number(m[1].replace(',', '.')) : null;
+};
+// Valor como está na planilha; inteiros ganham separador de milhar e "-" vira "sem dado".
+const valorQuadro = (v) => {
+  const n = numero(v);
+  if (n !== null && Number.isInteger(n)) return fmtInt(n);
+  return v === '-' || v === '' ? 'sem dado' : v;
 };
 
-function media(nums) {
-  return nums.length ? Math.round(nums.reduce((a, b) => a + b, 0) / nums.length) : null;
-}
-
-function quadroArquivamentos() {
-  const ca = CONFIG.arquivamentos;
-  if (!ca?.ativo) return '';
-  const A = estado.arquivos;
-  const cab = `<header><h2>${esc(ca.titulo)}</h2><p class="cartao-sub">${esc(ca.subtitulo)}</p></header>`;
-  if (!A || (!A.registros.length && A.erro)) {
-    const msg = A?.erro
-      ? `Não foi possível ler a aba Arquivamentos: ${esc(A.erro)} Confira se essa aba está publicada na web, como a aba Processos.`
-      : 'Lendo a aba Arquivamentos.';
-    return `<article class="cartao grafico cartao-arquivos" data-grafico="arquivos">${cab}<p class="grafico-vazio">${msg}</p></article>`;
+function quadroServidores() {
+  const rs = CONFIG.resumoServidores;
+  if (!rs?.ativo) return '';
+  const Q = estado.servidores;
+  const sub = `Tabela da aba Resumo da planilha${Q?.atualizadoEm ? `, calculada em ${esc(Q.atualizadoEm)}` : ''}. Só servidores e setores com processo atribuído.`;
+  const cab = `<header><h2>${esc(rs.titulo)}</h2><p class="cartao-sub">${sub}</p></header>`;
+  if (!Q?.linhas?.length) {
+    const msg = Q?.erro
+      ? `Não foi possível ler a aba Resumo: ${esc(Q.erro)} Confira se essa aba está publicada na web, como a aba Processos.`
+      : 'Lendo a aba Resumo.';
+    return `<article class="cartao grafico cartao-servidores" data-grafico="servidores">${cab}<p class="grafico-vazio">${msg}</p></article>`;
   }
-  const lista = arquivosNoPeriodo();
-  const grupos = new Map();
-  for (const r of lista) {
-    const k = respDe(r);
-    const g = grupos.get(k) || { rotulo: k, valor: 0, tempos: [], ultimo: null };
-    g.valor++;
-    const t = r.v[ca.colunaTempo];
-    if (typeof t === 'number') g.tempos.push(t);
-    const d = r.v[ca.colunaData];
-    if (typeof d === 'number' && (g.ultimo === null || d > g.ultimo)) g.ultimo = d;
-    grupos.set(k, g);
-  }
-  const itens = [...grupos.values()].sort((a, b) => b.valor - a.valor || a.rotulo.localeCompare(b.rotulo, 'pt-BR'));
-  const max = Math.max(1, ...itens.map((i) => i.valor));
-  const tempoGeral = media(lista.map((r) => r.v[ca.colunaTempo]).filter((x) => typeof x === 'number'));
+  const C = Q.cabecalho;
+  const ix = (nome) => C.findIndex((c) => normalizar(c) === normalizar(nome));
+  const iNome = Math.max(0, ix(rs.colunaNome));
+  const iDest = ix(rs.colunaDestaque);
+  const iTaxa = ix(rs.colunaTaxa);
+  const iAtrib = (rs.colunasAtribuicao || []).map(ix).filter((i) => i >= 0);
+  const ehTotal = (l) => rs.linhaTotal && normalizar(l[iNome]).startsWith(normalizar(rs.linhaTotal));
+  const total = Q.linhas.find(ehTotal);
+  const linhas = Q.linhas.filter((l) => !ehTotal(l) && l[iNome])
+    .filter((l) => !iAtrib.length || iAtrib.some((i) => (numero(l[i]) || 0) > 0));
 
-  const periodo = `<fieldset class="periodo-arquivos"><legend class="sr">Período</legend><div class="segmentado">${PERIODOS.map(([v, t]) =>
-    `<label><input type="radio" name="periodo-arquivo" value="${v}" ${pref.periodoArquivo === v ? 'checked' : ''}><span>${t}</span></label>`).join('')}</div></fieldset>`;
-  const total = lista.length;
-  const resumo = `<p class="arquivos-resumo"><strong>${fmtInt(total)}</strong> ${total === 1 ? 'processo arquivado' : 'processos arquivados'}${tempoGeral !== null ? ` · tempo médio até arquivar: <strong>${fmtInt(tempoGeral)}</strong> ${tempoGeral === 1 ? 'dia' : 'dias'}` : ''}</p>`;
-
-  let corpo;
-  if (!itens.length) corpo = '<p class="grafico-vazio">Nenhum arquivamento no período escolhido.</p>';
-  else {
-    corpo = '<ul class="barras" role="list">' + itens.map((it) => {
-      const p = (it.valor / max) * 100;
-      const md = media(it.tempos);
-      const det = [md !== null ? `média ${fmtInt(md)} ${md === 1 ? 'dia' : 'dias'}` : '', it.ultimo ? `último em ${fmtData(it.ultimo)}` : ''].filter(Boolean).join(' · ');
-      return `<li><button type="button" class="barra-linha" data-arquivo-resp="${esc(it.rotulo)}">` +
-        `<span class="barra-rotulo" title="${esc(it.rotulo)}">${esc(it.rotulo)}</span>` +
-        `<svg class="barra-trilha" viewBox="0 0 100 10" preserveAspectRatio="none" aria-hidden="true" focusable="false"><rect x="0" y="0" width="${p}" height="10" rx="1.5" class="barra-cheia barra-arquivo"/></svg>` +
-        `<span class="barra-valor"><strong>${fmtInt(it.valor)}</strong>${det ? `<span class="barra-dest"> · ${esc(det)}</span>` : ''}</span>` +
-        `<span class="sr">, ver os processos arquivados</span></button></li>`;
-    }).join('') + '</ul>';
-  }
-  const rodape = A.erro
-    ? `<p class="nota-grafico">Sem conexão com a aba Arquivamentos. Dados de ${esc(fmtDataHora(A.buscadoEm))}.</p>`
-    : '<p class="nota-grafico">Toque no nome para ver os processos arquivados.</p>';
-  return `<article class="cartao grafico cartao-arquivos" data-grafico="arquivos">${cab}<div class="arquivos-topo">${resumo}${periodo}</div>${corpo}${rodape}</article>`;
-}
-
-export function abrirArquivados(resp) {
-  const ca = CONFIG.arquivamentos;
-  const A = estado.arquivos;
-  if (!A) return;
-  const lista = arquivosNoPeriodo().filter((r) => respDe(r) === resp)
-    .sort((a, b) => (b.v[ca.colunaData] ?? 0) - (a.v[ca.colunaData] ?? 0));
-  const d = (n) => A.porNome.get(n);
-  const val = (r, n) => (d(n) ? textoValor(d(n), r.v[n], r.t[n]) : '');
-  const nomePeriodo = PERIODOS.find(([v]) => v === pref.periodoArquivo)?.[1] || 'Tudo';
-  let corpo = `<p class="folha-nota">${fmtInt(lista.length)} ${lista.length === 1 ? 'processo arquivado' : 'processos arquivados'} · período: ${esc(nomePeriodo.toLowerCase())}</p>`;
-  if (!lista.length) corpo += '<p class="grafico-vazio">Nenhum processo neste período.</p>';
-  else {
-    corpo += '<ul class="lista-arquivados" role="list">' + lista.map((r) => {
-      const tempo = r.v[ca.colunaTempo];
-      const linhas = [
-        ['Classe', val(r, 'Classe')],
-        ['Arquivado em', val(r, ca.colunaData)],
-        ['Até arquivar', typeof tempo === 'number' ? `${fmtInt(tempo)} ${tempo === 1 ? 'dia' : 'dias'}` : ''],
-        ['Tarefa anterior', val(r, 'Tarefa anterior')],
-        ['Observações', val(r, 'Observações')],
-      ].filter(([, v]) => v);
-      return `<li class="arquivado"><div class="arquivado-topo">${processoHTML(r.chave)}<button type="button" class="botao-icone" data-copiar="${esc(r.chave)}" aria-label="Copiar número ${esc(r.chave)}">${icone('i-copiar')}</button></div>` +
-        `<dl>${linhas.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl></li>`;
-    }).join('') + '</ul>';
-  }
-  abrirFolha(`<span class="folha-sobre">Arquivamentos por responsável</span>${esc(resp)}`, corpo, '', { tipo: 'arquivados' });
+  const outras = C.map((c, i) => i).filter((i) => i !== iNome && i !== iDest && i !== iTaxa);
+  const itemTaxa = (l) => {
+    if (iTaxa < 0) return '';
+    const p = porcento(l[iTaxa]);
+    const barra = p === null ? '' : `<svg class="srv-barra" viewBox="0 0 100 8" preserveAspectRatio="none" aria-hidden="true" focusable="false"><rect x="0" y="0" width="100" height="8" rx="4" class="srv-trilha"/><rect x="0" y="0" width="${Math.min(100, Math.max(p, p > 0 ? 2 : 0))}" height="8" rx="4" class="srv-cheia"/></svg>`;
+    return `<div class="srv-taxa"><span>${esc(C[iTaxa])}</span><strong>${esc(valorQuadro(l[iTaxa]))}</strong></div>${barra}`;
+  };
+  const cartaoDe = (l, unidade = false) => {
+    const dest = iDest >= 0 ? `<span class="srv-dest"><strong>${esc(valorQuadro(l[iDest]))}</strong> ${esc(C[iDest].toLowerCase())}</span>` : '';
+    const dl = outras.map((i) => `<div><dt>${esc(C[i])}</dt><dd>${esc(valorQuadro(l[i]))}</dd></div>`).join('');
+    return `<li class="servidor${unidade ? ' servidor-unidade' : ''}"><div class="srv-topo"><span class="srv-nome">${esc(l[iNome])}</span>${dest}</div>${itemTaxa(l)}<dl>${dl}</dl></li>`;
+  };
+  const corpo = linhas.length
+    ? `<ul class="servidores" role="list">${linhas.map((l) => cartaoDe(l)).join('')}${total ? cartaoDe(total, true) : ''}</ul>`
+    : '<p class="grafico-vazio">Nenhum servidor ou setor com processo atribuído na tabela.</p>';
+  const omitidos = Q.linhas.filter((l) => !ehTotal(l) && l[iNome]).length - linhas.length;
+  let rodape = '';
+  if (Q.nota) rodape += `<p class="nota-grafico">${esc(Q.nota)}</p>`;
+  if (omitidos > 0) rodape += `<p class="nota-grafico">${fmtInt(omitidos)} ${omitidos === 1 ? 'servidor sem processo atribuído fica' : 'servidores sem processo atribuído ficam'} fora do quadro.</p>`;
+  if (Q.erro && Q.buscadoEm) rodape += `<p class="nota-grafico">Sem conexão com a aba Resumo. Dados de ${esc(fmtDataHora(Q.buscadoEm))}.</p>`;
+  return `<article class="cartao grafico cartao-servidores" data-grafico="servidores">${cab}${corpo}${rodape}</article>`;
 }
 
 export function renderGraficos() {
@@ -372,7 +326,7 @@ export function renderGraficos() {
   const reguas = gs.filter((g) => g.tipo === 'regua');
   const outros = gs.filter((g) => g.tipo !== 'regua');
   for (const g of reguas) h += grafico(g, larguraTotal - 40);
-  h += quadroArquivamentos();
+  h += quadroServidores();
   h += `<div class="grade-graficos">${outros.map((g) => grafico(g, larguraCol - 40)).join('')}</div>`;
   area.innerHTML = h;
 }
@@ -782,7 +736,7 @@ function renderConfiguracoes() {
         <div><dt>Última leitura</dt><dd>${estado.buscadoEm ? esc(fmtDataHora(estado.buscadoEm)) : 'Ainda não houve leitura'}</dd></div>
         <div><dt>Processos</dt><dd>${fmtInt(estado.registros.length)}</dd></div>
         <div><dt>Colunas lidas</dt><dd>${fmtInt(estado.esquema.length)}</dd></div>
-        ${CONFIG.arquivamentos?.ativo ? `<div><dt>Arquivados lidos</dt><dd>${estado.arquivos?.registros ? fmtInt(estado.arquivos.registros.length) : 'ainda não lidos'}${estado.arquivos?.erro ? ` (falha na última leitura: ${esc(estado.arquivos.erro)})` : ''}</dd></div>` : ''}
+        ${CONFIG.resumoServidores?.ativo ? `<div><dt>Aba Resumo</dt><dd>${estado.servidores?.linhas?.length ? `tabela ${esc(CONFIG.resumoServidores.titulo)} lida, ${fmtInt(estado.servidores.linhas.length)} linhas` : 'ainda não lida'}${estado.servidores?.erro ? ` (falha na última leitura: ${esc(estado.servidores.erro)})` : ''}</dd></div>` : ''}
         <div><dt>Fonte</dt><dd class="quebra">${estado.url ? esc(estado.url.replace(/[?&]_=\d+/, '')) : 'Planilha configurada em js/config.js'}</dd></div>
       </dl>
       ${estado.avisosTabela.length ? `<ul class="cfg-avisos">${estado.avisosTabela.map((a) => `<li>${esc(a)}</li>`).join('')}</ul>` : ''}

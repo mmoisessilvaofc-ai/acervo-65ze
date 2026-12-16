@@ -5,7 +5,7 @@ export const CONFIG = {
   app: {
     nome: 'Acervo 65ª ZE',
     descricao: 'Gestão do acervo da 65ª Zona Eleitoral de Imperatriz/MA',
-    versao: '1.5.0',
+    versao: '1.6.0',
     // Texto da faixa de destaque da tela Início.
     zona: { nome: '65ª Zona Eleitoral', cidade: 'em Imperatriz', sobre: 'Justiça Eleitoral · Maranhão' },
   },
@@ -26,34 +26,22 @@ export const CONFIG = {
     tempoLimiteSeg: 20,
   },
 
-  // Quadro "Arquivamentos por responsável na zona" (tela Início).
-  // Lê a aba "Arquivamentos" da mesma planilha: cada processo que vai para a
-  // tarefa Manter Processo Arquivado entra ali com os responsáveis que tinha.
-  arquivamentos: {
+  // Quadro "Arquivamento por servidor" (tela Início). Lê a tabela de mesmo
+  // nome da aba Resumo da planilha e mostra só quem tem processo atribuído.
+  resumoServidores: {
     ativo: true,
-    // Link CSV publicado da aba Arquivamentos. Se ficar vazio, o app monta o
-    // link com o planilhaId da fonte principal e o gid abaixo.
+    // Link CSV publicado da aba Resumo. Se ficar vazio, o app usa o link
+    // publicado da aba Processos trocando o gid pelo da aba Resumo.
     urlCsv: '',
-    gid: '4', // aba "Arquivamentos"
-    chave: 'Processo',
-    colunaResponsavel: 'Responsável pelo acompanhamento na zona',
-    colunaData: 'Data de arquivamento',
-    colunaTempo: 'Tempo até arquivar (dias)',
-    vazio: 'Sem responsável',
-    titulo: 'Arquivamentos por responsável na zona',
-    subtitulo: 'Processos levados à tarefa Manter Processo Arquivado, pelo responsável pelo acompanhamento na zona. Registro iniciado em 05/12/2026.',
-    colunas: [
-      { coluna: 'Processo', rotulo: 'Processo', tipo: 'processo' },
-      { coluna: 'Classe', rotulo: 'Classe', tipo: 'categoria' },
-      { coluna: 'Data de autuação', rotulo: 'Autuação', tipo: 'data' },
-      { coluna: 'Data de arquivamento', rotulo: 'Arquivado em', tipo: 'data' },
-      { coluna: 'Tempo até arquivar (dias)', rotulo: 'Dias até arquivar', tipo: 'inteiro' },
-      { coluna: 'Responsável pelo processamento', rotulo: 'Processamento', tipo: 'categoria', vazio: 'Sem responsável' },
-      { coluna: 'Responsável pela minuta', rotulo: 'Minuta', tipo: 'categoria', vazio: 'Sem responsável' },
-      { coluna: 'Responsável pelo acompanhamento na zona', rotulo: 'Acompanhamento', tipo: 'categoria', vazio: 'Sem responsável' },
-      { coluna: 'Tarefa anterior', rotulo: 'Tarefa anterior', tipo: 'categoria' },
-      { coluna: 'Observações', rotulo: 'Observações', tipo: 'texto' },
-    ],
+    gid: '1', // aba "Resumo"
+    titulo: 'Arquivamento por servidor', // título da tabela na aba Resumo
+    colunaNome: 'Servidor',
+    // A linha aparece se alguma destas colunas for maior que zero.
+    colunasAtribuicao: ['Carteira ativa', 'Arquivados'],
+    // Linha que começa com este texto vira o total da unidade.
+    linhaTotal: 'Unidade',
+    colunaDestaque: 'Arquivados',
+    colunaTaxa: 'Taxa de arquivamento',
   },
 
   // Coluna que identifica cada registro (usada para marcar novos e alterados).

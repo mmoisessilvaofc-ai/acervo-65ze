@@ -1,5 +1,5 @@
 // Service worker: casca do app em cache-first, dados da planilha em network-first.
-const VERSAO = 'acervo-65ze-v1.5.0';
+const VERSAO = 'acervo-65ze-v1.6.0';
 const CASCA = `casca-${VERSAO}`;
 const DADOS = 'acervo-65ze-dados';
 const ARQUIVOS = [
